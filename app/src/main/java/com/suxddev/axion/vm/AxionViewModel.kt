@@ -276,7 +276,7 @@ class AxionViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    fun setMode(m: String) {
+    fun selectMode(m: String) {
         mode = m
     }
 

@@ -222,7 +222,7 @@ fun ChatScreen(vm: AxionViewModel, onNavigate: (Screen) -> Unit) {
                         Column(Modifier.padding(12.dp)) {
                             ModeChips(
                                 mode = vm.mode,
-                                onMode = { vm.setMode(it) },
+                                onMode = { vm.selectMode(it) },
                                 gen = vm.settings.gen,
                                 onGen = { vm.setGen(it) },
                             )

@@ -7,9 +7,10 @@ android {
     namespace = "com.suxddev.axion"
     // Compose 1.13 / material3 1.5 / Haze 2.2 exigem android-37.1+ para COMPILAR.
     // targetSdk continua 36 (comportamento de runtime) e minSdk 31 (Android 12).
-    // Versões minor de SDK usam compileSdkExtension (37 + 2 = android-37.2).
+    // Versões MINOR de SDK usam compileSdkMinor (37 + minor 2 = android-37.2).
+    // (compileSdkExtension é para SDK extensions, outra linhagem de versão — não serve.)
     compileSdk = 37
-    compileSdkExtension = 2
+    compileSdkMinor = 2
 
     defaultConfig {
         applicationId = "com.suxddev.axion"
