@@ -1,6 +1,5 @@
 plugins {
     alias(libs.plugins.android.application)
-    alias(libs.plugins.kotlin.android)
     alias(libs.plugins.kotlin.compose)
 }
 
@@ -35,12 +34,8 @@ android {
         targetCompatibility = JavaVersion.VERSION_17
     }
 
-    kotlin {
-        compilerOptions {
-            jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17)
-        }
-        jvmToolchain(17)
-    }
+    // Built-in Kotlin do AGP 9: jvmTarget defaulta para compileOptions.targetCompatibility (17).
+    // Não existe mais bloco kotlin-android para configurar aqui.
 
     buildFeatures {
         compose = true

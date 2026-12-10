@@ -44,5 +44,6 @@ androidx-glance-material3 = { group = "androidx.glance", name = "glance-material
 
 [plugins]
 android-application = { id = "com.android.application", version.ref = "agp" }
-kotlin-android = { id = "org.jetbrains.kotlin.android", version.ref = "kotlin" }
+# AGP 9 tem Kotlin embutido: NÃO existe mais plugin kotlin-android.
+# O plugin.compose continua e alinha o KGP para a versão abaixo automaticamente.
 kotlin-compose = { id = "org.jetbrains.kotlin.plugin.compose", version.ref = "kotlin" }
