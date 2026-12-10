@@ -63,13 +63,15 @@ O servidor e o site NÃO foram tocados. Todo o contrato abaixo foi lido no fonte
 
 ## 4. O que NÃO foi verificado (seja honesto)
 
-- **Nada foi compilado localmente** — a máquina de dev não tem JDK/SDK por decisão:
-  quem compila é o GitHub Actions. Estado: `scaffolding_only` até o primeiro run do CI.
-- **Nenhum teste contra o axiond real** (ele estava parado desde 03/12 na pesquisa).
-  Login, SSE, prefs, paleta e toggle precisam de teste no A57 após o build.
+- **`assembleDebug` VERDE no GitHub Actions** (run 48664355336, 2026-12-10) com artifact
+  `axion-companion-debug` (~21 MB). Compilação local nunca foi feita (sem JDK/SDK na
+  máquina, por decisão — quem compila é o CI). Correções que o CI exigiu: built-in
+  Kotlin do AGP 9, `compileSdk=37 + compileSdkMinor=2`, import top-level do
+  `provideContent` (Glance), renomear `setMode`→`selectMode` (clash JVM), sdkmanager
+  por caminho absoluto no runner.
+- **Nenhum teste contra o axiond real ainda** — login, SSE, prefs, paleta, toggle e
+  widget precisam de validação no A57 com o daemon rodando. Compilar ≠ funcionar.
 - **Prints das 6 eras**: pendentes de captura no aparelho (aceite do README).
-- Revisão estática feita (imports, assinaturas Haze/okhttp-sse/Glance), mas erros de
-  compilação só o CI confirma. Corrigir o que aparecer no log do Actions.
 
 ## 5. Pendências para a próxima versão
 
