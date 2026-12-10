@@ -5,7 +5,9 @@ plugins {
 
 android {
     namespace = "com.suxddev.axion"
-    compileSdk = 36
+    // Compose 1.13 / material3 1.5 / Haze 2.2 exigem android-37.1+ para COMPILAR.
+    // targetSdk continua 36 (comportamento de runtime) e minSdk 31 (Android 12).
+    compileSdk = 37.2
 
     defaultConfig {
         applicationId = "com.suxddev.axion"

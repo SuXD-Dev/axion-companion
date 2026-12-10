@@ -55,6 +55,9 @@ O servidor e o site NÃO foram tocados. Todo o contrato abaixo foi lido no fonte
 10. **Pins de build** (checados em 2026-12-09): AGP 9.5.3 · Gradle 9.9.3 · Kotlin 2.5.0 ·
     Compose BOM 2026.12.00 · Glance 1.2.0 · OkHttp 5.5.1 · Haze 2.2.0 · DataStore 1.3.0 ·
     core-ktx 1.19.1 · activity-compose 1.13.0 · lifecycle 2.11.1 · coroutines 1.10.2.
+    **AGP 9 usa built-in Kotlin** (sem plugin `kotlin-android`; o `plugin.compose` alinha o KGP).
+    **compileSdk 37.2** porque Compose 1.13/material3 1.5/Haze 2.2 exigem android-37.1+;
+    targetSdk segue 36 e minSdk 31. O CI instala `platforms;android-37.2` via sdkmanager.
 11. **AxionApp antigo** (`~/AxionApp`, package `com.suxddev.axion`): serviu de referência
     de package/identidade, mas este projeto é do zero (o antigo não tem eras/Monet/widget).
 
