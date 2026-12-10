@@ -86,4 +86,11 @@ class DaemonController(
         onStateChange(false)
         onFinished()
     }
+
+    /** cancela o stream PTY (logout/fechamento do app) sem disparar novo health */
+    fun cancel() {
+        stream?.cancel()
+        stream = null
+        onStateChange(false)
+    }
 }

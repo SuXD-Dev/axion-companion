@@ -71,6 +71,11 @@ O servidor e o site NÃO foram tocados. Todo o contrato abaixo foi lido no fonte
   por caminho absoluto no runner.
 - **Nenhum teste contra o axiond real ainda** — login, SSE, prefs, paleta, toggle e
   widget precisam de validação no A57 com o daemon rodando. Compilar ≠ funcionar.
+- **Revisão de runtime (2026-12-10, pós-build verde)**: 4 bugs corrigidos antes do
+  teste no aparelho: logout agora cancela SSE+daemon; guarda contra sobreposição de
+  health; `DaemonController.cancel()` no `onCleared`; `retryOnConnectionFailure=false`
+  no cliente SSE (re-POST silencioso duplicaria a resposta). **Reconexão do chat é
+  MANUAL por design** (erro na tela → reenviar); cancelamento via botão stop + `/api/stop`.
 - **Prints das 6 eras**: pendentes de captura no aparelho (aceite do README).
 
 ## 5. Pendências para a próxima versão

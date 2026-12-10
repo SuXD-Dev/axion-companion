@@ -163,6 +163,11 @@ class AxionViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun logout() {
+        // cancela ANTES de limpar estado: nenhum callback pode escrever após o logout
+        chatStream?.cancel()
+        chatStream = null
+        streaming = false
+        daemon.cancel()
         viewModelScope.launch {
             api.logout()
             TokenVault.clear(getApplication())
@@ -189,7 +194,11 @@ class AxionViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    private var healthFetching = false
+
     fun refreshHealthOnce() {
+        if (healthFetching) return // timeout (30s) > intervalo (12s): sem sobreposição
+        healthFetching = true
         viewModelScope.launch(Dispatchers.IO) {
             try {
                 val h = api.health()
@@ -211,6 +220,8 @@ class AxionViewModel(app: Application) : AndroidViewModel(app) {
                     health = null
                     healthOnline = false
                 }
+            } finally {
+                healthFetching = false
             }
         }
     }
@@ -491,6 +502,7 @@ class AxionViewModel(app: Application) : AndroidViewModel(app) {
     override fun onCleared() {
         chatStream?.cancel()
         healthJob?.cancel()
+        daemon.cancel()
         super.onCleared()
     }
 }

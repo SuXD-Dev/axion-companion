@@ -4,10 +4,7 @@ import com.suxddev.axion.data.GenPrefs
 import com.suxddev.axion.data.Persona
 import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
-import okhttp3.Call
-import okhttp3.Callback
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Request
@@ -41,10 +38,12 @@ class AxionApi(
         .writeTimeout(30, TimeUnit.SECONDS)
         .build()
 
-    // SSE não pode ter read timeout: o stream fica aberto por minutos
+    // SSE não pode ter read timeout: o stream fica aberto por minutos.
+    // retryOnConnectionFailure DESLIGADO de propósito: re-POSTar /api/chat em silêncio
+    // geraria a resposta DUPLICADA. Reconexão é manual (erro na tela → usuário reenvia).
     private val sseClient = client.newBuilder()
         .readTimeout(0, TimeUnit.MILLISECONDS)
-        .retryOnConnectionFailure(true)
+        .retryOnConnectionFailure(false)
         .build()
 
     private fun normalize(url: String): String = url.trim().trimEnd('/')
