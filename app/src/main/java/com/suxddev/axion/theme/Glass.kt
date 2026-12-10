@@ -1,0 +1,82 @@
+package com.suxddev.axion.theme
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.compositionLocalOf
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import androidx.compose.material3.MaterialTheme
+import dev.chrisbanes.haze.HazeInput
+import dev.chrisbanes.haze.blur.HazeBlurStyle
+import dev.chrisbanes.haze.blur.hazeBlur
+
+/**
+ * Liquid Glass hand-rolled sobre Haze (blur REAL de fundo).
+ *
+ * Regras herdadas do site COLD EDITION:
+ *  · vidro só em chrome funcional (cards, bolhas, sheets, erros) — nunca decoração;
+ *  · NUNCA vidro sobre vidro: [LocalGlassDepth] força fallback sólido no aninhamento;
+ *  · sem opacity/filter em ancestral de superfície de vidro (animações de saída usam
+ *    só transform — o blur não pode sumir no meio de uma transição);
+ *  · fallback automático: toggle desligado, hardware fraco ou aninhamento → superfície
+ *    quase opaca no mesmo shape, sem blur.
+ */
+
+val LocalGlassDepth = compositionLocalOf { 0 }
+
+@Composable
+fun GlassSurface(
+    modifier: Modifier = Modifier,
+    shape: Shape? = null,
+    tint: Color? = null,
+    blurRadius: Dp = 24.dp,
+    content: @Composable BoxScope.() -> Unit,
+) {
+    val actualShape = shape ?: MaterialTheme.shapes.medium
+    val baseTint = tint ?: MaterialTheme.colorScheme.surface
+    val depth = LocalGlassDepth.current
+    val enabled = LocalGlassEnabled.current && depth == 0
+
+    if (enabled) {
+        val haze = LocalHazeState.current
+        val radius = blurRadius // captura: dentro do builder, "blurRadius" é o membro do scope
+        val style = remember(radius) {
+            HazeBlurStyle {
+                blurRadius(radius)
+                noiseFactor(0.04f)
+            }
+        }
+        Box(
+            modifier = modifier
+                .hazeBlur(input = HazeInput.Sources(haze), style = style)
+                .clip(actualShape)
+                .background(baseTint.copy(alpha = 0.34f))
+                .border(1.dp, Color.White.copy(alpha = 0.08f), actualShape),
+        ) {
+            CompositionLocalProvider(LocalGlassDepth provides depth + 1) {
+                content()
+            }
+        }
+    } else {
+        // "flat": sem blur, fill quase opaco — o nível de fallback do site
+        Box(
+            modifier = modifier
+                .clip(actualShape)
+                .background(baseTint.copy(alpha = 0.94f))
+                .border(1.dp, Color.White.copy(alpha = 0.06f), actualShape),
+        ) {
+            CompositionLocalProvider(LocalGlassDepth provides depth + 1) {
+                content()
+            }
+        }
+    }
+}

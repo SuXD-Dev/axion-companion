@@ -1,0 +1,263 @@
+package com.suxddev.axion.api
+
+import com.suxddev.axion.data.GenPrefs
+import com.suxddev.axion.data.Persona
+import java.util.concurrent.TimeUnit
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlinx.coroutines.withContext
+import okhttp3.Call
+import okhttp3.Callback
+import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.OkHttpClient
+import okhttp3.Request
+import okhttp3.RequestBody.Companion.toRequestBody
+import okhttp3.Response
+import okhttp3.sse.EventSource
+import okhttp3.sse.EventSourceListener
+import okhttp3.sse.EventSources
+import org.json.JSONArray
+import org.json.JSONObject
+import java.io.IOException
+
+/**
+ * Cliente do axiond — réplica fiel de axion-site/lib/api.ts:
+ *  · mesmo origin do site (base URL configurável, ex.: http://192.168.1.234:3001);
+ *  · auth em TODA chamada: Authorization: Bearer <token> do /api/login;
+ *  · erros: {error: "..."} do corpo, senão "HTTP <code>";
+ *  · SSE: POST + frames data:{json}\n\n (okhttp-sse faz o parse do protocolo).
+ *
+ * Token NUNCA é logado. O provider entrega o token do cofre sob demanda.
+ */
+class AxionApi(
+    private val tokenProvider: () -> String,
+    @Volatile var baseUrl: String,
+) {
+    private val json = "application/json; charset=utf-8".toMediaType()
+
+    private val client = OkHttpClient.Builder()
+        .connectTimeout(10, TimeUnit.SECONDS)
+        .readTimeout(30, TimeUnit.SECONDS)
+        .writeTimeout(30, TimeUnit.SECONDS)
+        .build()
+
+    // SSE não pode ter read timeout: o stream fica aberto por minutos
+    private val sseClient = client.newBuilder()
+        .readTimeout(0, TimeUnit.MILLISECONDS)
+        .retryOnConnectionFailure(true)
+        .build()
+
+    private fun normalize(url: String): String = url.trim().trimEnd('/')
+
+    private fun request(path: String): Request.Builder {
+        val b = Request.Builder().url(normalize(baseUrl) + path)
+        val tok = tokenProvider()
+        if (tok.isNotBlank()) b.header("Authorization", "Bearer $tok")
+        return b
+    }
+
+    private suspend fun execute(req: Request): JSONObject = withContext(Dispatchers.IO) {
+        client.newCall(req).execute().use { r ->
+            val body = r.body?.string().orEmpty()
+            val j = try {
+                if (body.isBlank()) JSONObject() else JSONObject(body)
+            } catch (e: Exception) {
+                JSONObject()
+            }
+            if (!r.isSuccessful) {
+                throw ApiException(j.optString("error").ifBlank { "HTTP ${r.code}" }, r.code)
+            }
+            j
+        }
+    }
+
+    private suspend fun executeArray(req: Request): JSONArray = withContext(Dispatchers.IO) {
+        client.newCall(req).execute().use { r ->
+            val body = r.body?.string().orEmpty()
+            if (!r.isSuccessful) {
+                val msg = try {
+                    JSONObject(body).optString("error")
+                } catch (e: Exception) {
+                    ""
+                }
+                throw ApiException(msg.ifBlank { "HTTP ${r.code}" }, r.code)
+            }
+            try {
+                JSONArray(body)
+            } catch (e: Exception) {
+                JSONArray()
+            }
+        }
+    }
+
+    // ---- auth ----
+
+    suspend fun login(user: String, pass: String): Pair<String, String> {
+        val body = JSONObject().put("user", user).put("pass", pass).toString()
+        val j = execute(
+            Request.Builder()
+                .url(normalize(baseUrl) + "/api/login")
+                .header("Content-Type", "application/json")
+                .post(body.toRequestBody(json))
+                .build(),
+        )
+        val token = j.optString("token")
+        if (token.isBlank()) throw ApiException(j.optString("error").ifBlank { "login sem token" })
+        return token to j.optString("user", user)
+    }
+
+    /** Boot: valida o token salvo. {enabled, me:{name}} — igual ao site. */
+    suspend fun me(): JSONObject = execute(request("/api/me").get().build())
+
+    suspend fun logout() {
+        try {
+            execute(request("/api/logout").post("{}".toRequestBody(json)).build())
+        } catch (e: Exception) {
+            // revogar no servidor é best-effort; o token local é limpo sempre
+        }
+    }
+
+    // ---- health ----
+
+    suspend fun health(): Health = Health.from(execute(request("/api/health").get().build()))
+
+    // ---- sessões ----
+
+    suspend fun sessions(): List<SessionRow> {
+        val arr = executeArray(request("/api/sessions").get().build())
+        return buildList {
+            for (i in 0 until arr.length()) arr.optJSONObject(i)?.let { add(SessionRow.from(it)) }
+        }
+    }
+
+    suspend fun session(id: String): Sess =
+        Sess.from(execute(request("/api/session?id=$id").get().build()))
+
+    suspend fun createSession(): Sess =
+        Sess.from(execute(request("/api/session").post("{}".toRequestBody(json)).build()))
+
+    suspend fun deleteSession(id: String) {
+        execute(request("/api/session?id=$id").delete().build())
+    }
+
+    suspend fun stop(sessionId: String?) {
+        val body = JSONObject().put("session_id", sessionId ?: "").toString()
+        execute(request("/api/stop").post(body.toRequestBody(json)).build())
+    }
+
+    // ---- prefs (sync entre dispositivos — único caminho, igual ao site) ----
+
+    suspend fun getPrefs(): JSONObject = execute(request("/api/prefs").get().build())
+
+    suspend fun putPrefs(prefs: JSONObject): JSONObject =
+        execute(request("/api/prefs").put(JSONObject().put("prefs", prefs).toString().toRequestBody(json)).build())
+
+    // ---- paleta por visão ----
+
+    /** dataUrl no formato "data:image/jpeg;base64,..." (igual ao wallpaper do site). */
+    suspend fun visionPalette(dataUrl: String): PaletteResult {
+        val body = JSONObject().put("data_url", dataUrl).toString()
+        return PaletteResult.from(
+            execute(request("/api/vision/palette").post(body.toRequestBody(json)).build()),
+        )
+    }
+
+    // ---- terminal (PTY real) — usado pelo toggle do daemon ----
+
+    suspend fun termNew(cwd: String = ""): String {
+        val body = JSONObject().put("cwd", cwd).toString()
+        return execute(request("/api/term/new").post(body.toRequestBody(json)).build()).optString("id")
+    }
+
+    suspend fun termInput(id: String, data: String) {
+        val body = JSONObject().put("id", id).put("data", data).toString()
+        execute(request("/api/term/input").post(body.toRequestBody(json)).build())
+    }
+
+    // ---- SSE ----
+
+    interface SseCallbacks {
+        fun onEvent(type: String, data: JSONObject)
+        fun onFailure(message: String)
+        fun onClosed()
+    }
+
+    private fun openSse(req: Request, cb: SseCallbacks): EventSource {
+        val listener = object : EventSourceListener() {
+            override fun onEvent(eventSource: EventSource, id: String?, type: String?, data: String) {
+                try {
+                    val j = JSONObject(data)
+                    cb.onEvent(j.optString("type", type ?: ""), j)
+                } catch (e: Exception) {
+                    // evento inválido: ignora (regra do site)
+                }
+            }
+
+            override fun onClosed(eventSource: EventSource) = cb.onClosed()
+
+            override fun onFailure(eventSource: EventSource, t: Throwable?, response: Response?) {
+                val msg = when {
+                    t is IOException && (t.message?.contains("Canceled") == true) -> return // cancelamento local
+                    response != null && !response.isSuccessful -> {
+                        val body = try {
+                            response.body?.string().orEmpty()
+                        } catch (e: Exception) {
+                            ""
+                        }
+                        val err = try {
+                            JSONObject(body).optString("error")
+                        } catch (e: Exception) {
+                            ""
+                        }
+                        err.ifBlank { "HTTP ${response.code}" }
+                    }
+                    else -> t?.message ?: "conexão caiu"
+                }
+                cb.onFailure(msg)
+            }
+        }
+        return EventSources.createFactory(sseClient).newEventSource(req, listener)
+    }
+
+    /**
+     * POST /api/chat — streaming token a token.
+     * Modo Work vai como "code" (contrato do servidor). NoThinking força think:false.
+     */
+    fun chat(
+        sessionId: String,
+        content: String,
+        mode: String,
+        gen: GenPrefs,
+        persona: Persona,
+        userName: String,
+        cb: SseCallbacks,
+    ): EventSource {
+        val body = JSONObject()
+            .put("session_id", sessionId)
+            .put("content", content)
+            .put("mode", mode)
+            .put("temp", gen.temp.toDouble())
+            .put("max_tokens", gen.maxTok)
+            .put("auto", gen.auto)
+            .put("model", gen.model)
+            .put("web", gen.web)
+            .put("think", if (gen.noThink) false else gen.think)
+            .put(
+                "persona",
+                JSONObject()
+                    .put("assistant", persona.axName.ifBlank { "Axion" })
+                    .put("user", persona.youName.ifBlank { userName })
+                    .put("instructions", persona.instructions),
+            )
+            .toString()
+        val req = request("/api/chat")
+            .header("Content-Type", "application/json")
+            .post(body.toRequestBody(json))
+            .build()
+        return openSse(req, cb)
+    }
+
+    /** GET /api/term/stream?id=... — saída do PTY (daemon --run/--stop). */
+    fun termStream(id: String, cb: SseCallbacks): EventSource =
+        openSse(request("/api/term/stream?id=$id").get().build(), cb)
+}

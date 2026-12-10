@@ -1,0 +1,113 @@
+package com.suxddev.axion.api
+
+import org.json.JSONArray
+import org.json.JSONObject
+
+/** Modelos do contrato real do axiond (verificado no fonte C++ e em axion-site/lib). */
+
+data class Health(
+    val ok: Boolean,
+    val version: String,
+    val model: String,
+    val engine: String,
+    val threads: Int,
+    val ctx: Int,
+    val busy: Boolean,
+    val memories: Boolean,
+    val auth: Boolean,
+    val providers: Long,
+    val os: String,
+) {
+    companion object {
+        fun from(j: JSONObject) = Health(
+            ok = j.optBoolean("ok"),
+            version = j.optString("version"),
+            model = j.optString("model"),
+            engine = j.optString("engine"),
+            threads = j.optInt("threads"),
+            ctx = j.optInt("ctx"),
+            busy = j.optBoolean("busy"),
+            memories = j.optBoolean("memories"),
+            auth = j.optBoolean("auth"),
+            providers = j.optLong("providers"),
+            os = j.optString("os"),
+        )
+    }
+}
+
+data class SessionRow(val id: String, val title: String, val mode: String) {
+    companion object {
+        fun from(j: JSONObject) = SessionRow(
+            id = j.optString("id"),
+            title = j.optString("title").ifBlank { "conversa" },
+            mode = j.optString("mode", "chat"),
+        )
+    }
+}
+
+data class Source(val title: String, val url: String, val snippet: String)
+data class Usage(val prompt: Int, val generated: Int, val ms: Long)
+
+data class ChatMsg(
+    val role: String,
+    val content: String,
+    val reasoning: String = "",
+    val done: Boolean = false,
+    val sources: List<Source> = emptyList(),
+    val usage: Usage? = null,
+    val model: String = "",
+) {
+    companion object {
+        fun from(j: JSONObject) = ChatMsg(
+            role = j.optString("role"),
+            content = j.optString("content"),
+            done = true,
+        )
+    }
+}
+
+data class Sess(
+    val id: String,
+    val cwd: String,
+    val mode: String,
+    val messages: List<ChatMsg>,
+) {
+    companion object {
+        fun from(j: JSONObject): Sess {
+            val arr = j.optJSONArray("messages") ?: JSONArray()
+            val msgs = buildList {
+                for (i in 0 until arr.length()) {
+                    val m = arr.optJSONObject(i) ?: continue
+                    val msg = ChatMsg.from(m)
+                    // linhas de saída de terminal não viram bolha (mesma regra do site)
+                    if (msg.role == "user" && msg.content.startsWith("[SAÍDA DO TERMINAL]")) continue
+                    add(msg)
+                }
+            }
+            return Sess(
+                id = j.optString("id"),
+                cwd = j.optString("cwd", "~"),
+                mode = j.optString("mode", "chat"),
+                messages = msgs,
+            )
+        }
+    }
+}
+
+data class PaletteResult(val nome: String, val cores: List<String>, val model: String) {
+    companion object {
+        fun from(j: JSONObject): PaletteResult {
+            val arr = j.optJSONArray("cores") ?: JSONArray()
+            val cores = buildList {
+                for (i in 0 until arr.length()) add(arr.optString(i))
+            }
+            return PaletteResult(
+                nome = j.optString("nome", "Paleta IA"),
+                cores = cores,
+                model = j.optString("model"),
+            )
+        }
+    }
+}
+
+class ApiException(message: String, val httpCode: Int = 0) : Exception(message)

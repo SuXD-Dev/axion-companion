@@ -1,0 +1,95 @@
+# CONTEXT — Axion Companion v1.0.0
+
+> Para qualquer IA/pessoa que continue este trabalho. Registra decisões, o que NÃO foi
+> verificado e pendências. Versão do app mora em UM lugar: `app/build.gradle.kts` (`versionName`).
+
+## 1. O que este app é
+
+Cliente Android **puro** do `axiond` (C++17, HTTP+SSE+PTY+SQLite, no Galaxy A57 5G via Termux).
+O servidor e o site NÃO foram tocados. Todo o contrato abaixo foi lido no fonte real
+(`~/Axion/axion-cpp/axiond.cpp` e `~/Axion/axion-site/lib/*`), não de memória.
+
+## 2. Contrato verificado no fonte (2026-12-09)
+
+- **Login**: `POST /api/login` `{user, pass}` → `{token, user, limit_s?}` (30 dias).
+  Auth em toda chamada: `Authorization: Bearer <token>` (igual `lib/api.ts`; a chave do
+  localStorage do site é `ax_tok` — o app guarda no cofre, não em localStorage).
+- **Chat**: `POST /api/chat` SSE. Payload inclui `session_id, content, mode, temp,
+  max_tokens, auto, model, web, think, persona{assistant,user,instructions}`.
+  **Modo Work vai como `"code"`** (linha 4129 do axiond: `b.value("mode")=="code"`).
+  Eventos: `delta, erase(n), reasoning, stats, sources(results), usage, model, reset,
+  error`, além de `cmd/approval/denied/memory/search/pipeline` (ver pendência 3).
+- **Health**: `{ok, version, model, engine, threads, ctx, busy, memories, auth, providers, ports, os}`.
+- **Prefs**: `GET/PUT /api/prefs` — blob `{v, updatedAt, ...}`; o site usa as chaves
+  `theme, themeCss, cursor, gen, persona, wallpaper, glassAdv, palettes`.
+- **Paleta por visão**: `POST /api/vision/palette` `{data_url}` (ou `wallpaper_id`) →
+  `{ok, model, nome, cores[6]}` na ordem `[fundo, fundo2, destaque1, destaque2, texto, texto suave]`.
+- **Terminal**: `POST /api/term/new` → `{id}`; `POST /api/term/input {id,data}`;
+  `GET /api/term/stream?id=` SSE com eventos `hello` e `out{text}` (ANSI incluso).
+  O toggle do daemon manda `cd ~/Axion && bash COLD.sh --run|--stop` no PTY.
+
+## 3. Decisões tomadas (e por quê)
+
+1. **Prefs do app no MESMO blob do site, na chave `app`** — o PUT faz merge com o blob
+   atual do servidor e nunca apaga as chaves do site. Só aplica blob mais novo
+   (`updatedAt` > último visto), igual ao `ax_cloud_ts`. Não existe segundo caminho de prefs.
+2. **Token em AndroidKeyStore (AES/GCM) próprio**, não EncryptedSharedPreferences:
+   a API do security-crypto está descontinuada; o cofre é ~80 linhas e não adiciona
+   dependência. Cofre fora de backup (`backup_rules.xml`). Nada de token em log.
+3. **Haze 2.2.0 com API 2.x confirmada nos sources jars** (`hazeSource` no pacote
+   `dev.chrisbanes.haze`; `hazeBlur`/`HazeBlurStyle` em `dev.chrisbanes.haze.blur`;
+   `HazeInput.Sources(state)`). Vidro hand-rolled por cima, sem lib de glassmorphism.
+4. **Fallback de vidro**: toggle do usuário + `isLowRamDevice`. Android ≤ 36 não expõe
+   um `prefers-reduced-transparency` público como a web — aproximação conservadora,
+   documentada aqui para não fingir paridade com o site.
+5. **"Nunca vidro sobre vidro" é enforced em código** (`LocalGlassDepth`): superfície
+   aninhada cai no visual flat. Sem `opacity`/`filter` em ancestral de vidro.
+6. **Paletas replicam `customPalettes.ts`** (mix/darken/lighten com os mesmos fatores).
+   A identidade fixa COLD usa as mesmas 6 cores de fallback do `paletteFromAI` do site.
+7. **Fontes TTF variáveis do google/fonts** (Space Grotesk, Inter, Manrope, OFL) em
+   `res/font` — Android não lê woff2. Sem CDN em runtime.
+8. **Widget sem WorkManager na V1**: mostra o cache do último health + botão ↻ que busca
+   na hora. Periodicidade real fica para a V1.1 (pendência 2).
+9. **org.json em vez de kotlinx-serialization**: o contrato é dinâmico (blob de prefs,
+   eventos SSE variados) e o parse manual espelha o site. Menos uma dependência/plugin.
+10. **Pins de build** (checados em 2026-12-09): AGP 9.5.3 · Gradle 9.9.3 · Kotlin 2.5.0 ·
+    Compose BOM 2026.12.00 · Glance 1.2.0 · OkHttp 5.5.1 · Haze 2.2.0 · DataStore 1.3.0 ·
+    core-ktx 1.19.1 · activity-compose 1.13.0 · lifecycle 2.11.1 · coroutines 1.10.2.
+11. **AxionApp antigo** (`~/AxionApp`, package `com.suxddev.axion`): serviu de referência
+    de package/identidade, mas este projeto é do zero (o antigo não tem eras/Monet/widget).
+
+## 4. O que NÃO foi verificado (seja honesto)
+
+- **Nada foi compilado localmente** — a máquina de dev não tem JDK/SDK por decisão:
+  quem compila é o GitHub Actions. Estado: `scaffolding_only` até o primeiro run do CI.
+- **Nenhum teste contra o axiond real** (ele estava parado desde 03/12 na pesquisa).
+  Login, SSE, prefs, paleta e toggle precisam de teste no A57 após o build.
+- **Prints das 6 eras**: pendentes de captura no aparelho (aceite do README).
+- Revisão estática feita (imports, assinaturas Haze/okhttp-sse/Glance), mas erros de
+  compilação só o CI confirma. Corrigir o que aparecer no log do Actions.
+
+## 5. Pendências para a próxima versão
+
+1. **Eventos de terminal interativo no chat** (`cmd`, `approval`, `denied`, `search`,
+   `memory`, `pipeline`): hoje ignorados na UI — o chat mostra texto/raciocínio/fontes.
+   O site tem gaveta de logs e aprovação de comandos (`/api/step`); o app ainda não.
+2. **Widget com atualização periódica** via WorkManager (15 min) — hoje é cache + ↻.
+3. **Markdown nas respostas** (negrito/código/listas) — V1 renderiza texto puro.
+4. **Shape morphing real entre telas** no Expressive 2 (hoje: springs + FAB menu +
+   shapes grandes; morph geométrico entre destinos é parcial).
+5. **MiuiX**: gradientes saturados e glow estão nos traits da era, mas aplicados de
+   forma contida; falta uma passada visual fina com prints lado a lado com HyperOS.
+6. **Sessões**: renomear e fixar não existem na V1 (só listar/abrir/criar/apagar).
+7. Se um dia faltar algo na API (ex.: endpoint dedicado de daemon em vez de PTY),
+   registrar aqui e pedir no servidor — NUNCA contornar pelo app.
+
+## 6. Regras herdadas (não quebrar)
+
+- Dark-first; light só no Material You seguindo o sistema.
+- Monet recolore, nunca re-forma; a era manda em shape/motion/tipografia/densidade.
+- Vidro só em chrome funcional; fallback flat verificável; nunca vidro sobre vidro.
+- Assinatura exata: **Axion · SuXD-Dev · [suxd@sm-a576b]** (splash, sobre, README).
+- Segredos fora de log/commit; HTTP cleartext só por ser LAN.
+- Commits pequenos e descritivos; push para `main` quando o dono aprovar.
+
+**Axion · SuXD-Dev · [suxd@sm-a576b]**

@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  O Axion Companion fala com o axiond na MESMA rede local (ex.: http://192.168.1.234:3001).
+  HTTP cleartext é permitido por design: o servidor é do próprio usuário, na LAN dele.
+  Tokens nunca devem sair dessa rede — não aponte o app para um host público em HTTP.
+-->
+<network-security-config>
+    <base-config cleartextTrafficPermitted="true" />
+</network-security-config>

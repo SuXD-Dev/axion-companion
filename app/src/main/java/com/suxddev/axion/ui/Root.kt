@@ -1,0 +1,133 @@
+package com.suxddev.axion.ui
+
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.zIndex
+import com.suxddev.axion.theme.GlassSurface
+import com.suxddev.axion.theme.LocalEraSpec
+import com.suxddev.axion.theme.LocalHazeState
+import com.suxddev.axion.vm.AxionViewModel
+import com.suxddev.axion.vm.Auth
+import dev.chrisbanes.haze.hazeSource
+
+enum class Screen { CHAT, HEALTH, SETTINGS }
+
+/** Fundo "shader vivo": gradiente + orbes — é o que o Liquid Glass borra de verdade. */
+@Composable
+fun WallpaperBackground(modifier: Modifier = Modifier) {
+    val c = MaterialTheme.colorScheme
+    Box(
+        modifier = modifier.background(
+            Brush.linearGradient(
+                colors = listOf(c.background, c.surfaceContainerLowest, c.background),
+                start = Offset.Zero,
+                end = Offset(900f, 1600f),
+            ),
+        ),
+    ) {
+        Box(
+            Modifier
+                .align(Alignment.TopEnd)
+                .size(280.dp)
+                .background(Brush.radialGradient(listOf(c.primary.copy(alpha = 0.22f), c.primary.copy(alpha = 0f))), CircleShape),
+        )
+        Box(
+            Modifier
+                .align(Alignment.BottomStart)
+                .size(320.dp)
+                .background(Brush.radialGradient(listOf(c.secondary.copy(alpha = 0.16f), c.secondary.copy(alpha = 0f))), CircleShape),
+        )
+    }
+}
+
+@Composable
+fun AppRoot(vm: AxionViewModel) {
+    var screen by remember { mutableStateOf(Screen.CHAT) }
+    val haze = LocalHazeState.current
+
+    Box(Modifier.fillMaxSize()) {
+        // a fonte do blur fica ATRÁS de tudo (vidro nunca é ancestral de vidro)
+        WallpaperBackground(Modifier.fillMaxSize().hazeSource(haze))
+
+        when (vm.auth) {
+            Auth.CHECKING -> Splash()
+            Auth.OPEN -> LoginScreen(vm)
+            Auth.OK -> when (screen) {
+                Screen.CHAT -> ChatScreen(vm, onNavigate = { screen = it })
+                Screen.HEALTH -> HealthScreen(vm, onBack = { screen = Screen.CHAT })
+                Screen.SETTINGS -> SettingsScreen(vm, onBack = { screen = Screen.CHAT })
+            }
+        }
+
+        // toast global de vidro (some sozinho depois de 3.4s)
+        AnimatedVisibility(
+            visible = vm.toast != null,
+            enter = fadeIn(LocalEraSpec.current.motion.enter()),
+            exit = fadeOut(LocalEraSpec.current.motion.exit()),
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .zIndex(10f),
+        ) {
+            GlassSurface(
+                modifier = Modifier
+                    .padding(horizontal = 24.dp)
+                    .padding(bottom = 110.dp)
+                    .fillMaxWidth(),
+                shape = MaterialTheme.shapes.large,
+            ) {
+                Text(
+                    text = vm.toast ?: "",
+                    modifier = Modifier.padding(horizontal = 20.dp, vertical = 14.dp),
+                    style = MaterialTheme.typography.bodyMedium,
+                )
+            }
+        }
+    }
+}
+
+@Composable
+fun Splash() {
+    val c = MaterialTheme.colorScheme
+    Column(
+        Modifier.fillMaxSize(),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center,
+    ) {
+        Text("Axion", style = MaterialTheme.typography.displayMedium, color = c.primary)
+        Text(
+            "COLD EDITION",
+            style = MaterialTheme.typography.labelMedium,
+            color = c.onSurfaceVariant,
+            modifier = Modifier.padding(top = 8.dp),
+        )
+        Text(
+            "Axion · SuXD-Dev · [suxd@sm-a576b]",
+            style = MaterialTheme.typography.bodySmall,
+            color = c.onSurfaceVariant,
+            modifier = Modifier.padding(top = 32.dp),
+        )
+    }
+}

@@ -1,0 +1,7 @@
+# Scripts de build precisam de LF no Linux do CI (Windows usa CRLF por padrão)
+gradlew text eol=lf
+*.sh text eol=lf
+*.bat text eol=crlf
+# Binários não podem sofrer conversão
+*.jar binary
+*.ttf binary
