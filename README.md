@@ -1,4 +1,4 @@
-# AxionApp - O mais novo app Android da [AxionAI](https://github.com/SuXD-Dev/Axion))
+# AxionApp - O mais novo app Android da [AxionAI](https://github.com/SuXD-Dev/Axion)
 
 **Cliente Android nativo do axiond** — sua IA pessoal rodando no seu próprio celular
 (Samsung Galaxy A57 5G via Termux), sem nuvem de terceiros. (depende se vc usar API Keys)
