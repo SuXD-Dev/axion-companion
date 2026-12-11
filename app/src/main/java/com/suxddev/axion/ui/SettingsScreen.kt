@@ -7,15 +7,18 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
@@ -52,6 +55,7 @@ import com.suxddev.axion.data.Persona
 import com.suxddev.axion.theme.EraPreset
 import com.suxddev.axion.theme.GlassSurface
 import com.suxddev.axion.theme.MonetMode
+import com.suxddev.axion.theme.eraSpec
 import com.suxddev.axion.theme.parseHex
 import com.suxddev.axion.vm.AxionViewModel
 import java.io.ByteArrayOutputStream
@@ -116,7 +120,7 @@ fun SettingsScreen(vm: AxionViewModel, onBack: () -> Unit) {
             Modifier
                 .fillMaxSize()
                 .padding(padding)
-                .padding(horizontal = 16.dp),
+                .padding(horizontal = 14.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             // ---- conexão ----
@@ -132,7 +136,7 @@ fun SettingsScreen(vm: AxionViewModel, onBack: () -> Unit) {
                     )
                     OutlinedButton(
                         onClick = { vm.setBaseUrl(url); vm.refreshHealthOnce() },
-                        shape = MaterialTheme.shapes.medium,
+                        shape = MaterialTheme.shapes.extraLarge,
                     ) { Text("salvar endereço") }
                 }
             }
@@ -143,27 +147,51 @@ fun SettingsScreen(vm: AxionViewModel, onBack: () -> Unit) {
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         EraPreset.entries.forEach { era ->
                             val selected = s.era == era
+                            val spec = remember(era) { eraSpec(era) }
                             GlassSurface(
                                 Modifier
                                     .fillMaxWidth()
                                     .clickable { vm.setEra(era) },
                                 shape = MaterialTheme.shapes.medium,
+                                solid = true,
                                 tint = if (selected) c.primaryContainer else c.surface,
                             ) {
                                 Row(
-                                    Modifier.padding(14.dp),
-                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
                                     verticalAlignment = Alignment.CenterVertically,
                                 ) {
+                                    // preview da era: três caixas com os raios reais dela
+                                    Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                                        listOf(spec.shapes.small, spec.shapes.medium, spec.shapes.large).forEach { shape ->
+                                            Box(
+                                                Modifier
+                                                    .size(24.dp)
+                                                    .clip(shape)
+                                                    .background(
+                                                        if (selected) c.onPrimaryContainer.copy(alpha = 0.30f)
+                                                        else c.primary.copy(alpha = 0.22f),
+                                                    ),
+                                            )
+                                        }
+                                    }
+                                    Spacer(Modifier.width(14.dp))
                                     Column(Modifier.weight(1f)) {
-                                        Text(era.label, style = MaterialTheme.typography.titleSmall)
+                                        Text(
+                                            era.label,
+                                            style = MaterialTheme.typography.titleSmall,
+                                            color = if (selected) c.onPrimaryContainer else c.onSurface,
+                                        )
                                         Text(
                                             eraDescriptor(era),
                                             style = MaterialTheme.typography.bodySmall,
-                                            color = c.onSurfaceVariant,
+                                            color = if (selected) c.onPrimaryContainer.copy(alpha = 0.75f) else c.onSurfaceVariant,
                                         )
                                     }
-                                    Text(era.years, style = MaterialTheme.typography.labelSmall, color = c.onSurfaceVariant)
+                                    Text(
+                                        era.years,
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = if (selected) c.onPrimaryContainer.copy(alpha = 0.75f) else c.onSurfaceVariant,
+                                    )
                                 }
                             }
                         }
@@ -188,7 +216,7 @@ fun SettingsScreen(vm: AxionViewModel, onBack: () -> Unit) {
                                         },
                                     )
                                 },
-                                shape = MaterialTheme.shapes.small,
+                                shape = CircleShape,
                             )
                         }
                     }
@@ -202,13 +230,14 @@ fun SettingsScreen(vm: AxionViewModel, onBack: () -> Unit) {
                         color = c.onSurfaceVariant,
                     )
                     if (s.monet == MonetMode.AXION) {
-                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             s.axionCores.forEach { hex ->
                                 Box(
                                     Modifier
-                                        .size(28.dp)
+                                        .size(32.dp)
                                         .clip(CircleShape)
-                                        .background(parseHex(hex) ?: c.surfaceVariant),
+                                        .background(parseHex(hex) ?: c.surfaceVariant)
+                                        .border(2.dp, c.surface, CircleShape),
                                 )
                             }
                         }
@@ -219,7 +248,7 @@ fun SettingsScreen(vm: AxionViewModel, onBack: () -> Unit) {
                                 )
                             },
                             enabled = !vm.paletteBusy,
-                            shape = MaterialTheme.shapes.medium,
+                            shape = MaterialTheme.shapes.extraLarge,
                         ) { Text(if (vm.paletteBusy) "extraindo…" else "extrair paleta do wallpaper") }
                     } else {
                         OutlinedButton(
@@ -229,7 +258,7 @@ fun SettingsScreen(vm: AxionViewModel, onBack: () -> Unit) {
                                 )
                             },
                             enabled = !vm.paletteBusy,
-                            shape = MaterialTheme.shapes.medium,
+                            shape = MaterialTheme.shapes.extraLarge,
                         ) { Text("usar paleta do wallpaper (ativa axion)") }
                     }
                 }
@@ -237,14 +266,14 @@ fun SettingsScreen(vm: AxionViewModel, onBack: () -> Unit) {
 
             // ---- liquid glass ----
             item {
-                SettingsCard(title = "Liquid Glass", subtitle = "blur real de fundo (Haze). Vidro só em chrome funcional, nunca vidro sobre vidro") {
+                SettingsCard(title = "Liquid Glass", subtitle = "blur real de fundo (Haze) no chrome — composer e toast. Leitura (bolhas, cards) é sempre sólida") {
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         listOf(null to "padrão da era", true to "ligado", false to "desligado").forEach { (v, label) ->
                             FilterChip(
                                 selected = s.glassOverride == v,
                                 onClick = { vm.setGlassOverride(v) },
                                 label = { Text(label) },
-                                shape = MaterialTheme.shapes.small,
+                                shape = CircleShape,
                             )
                         }
                     }
@@ -284,7 +313,7 @@ fun SettingsScreen(vm: AxionViewModel, onBack: () -> Unit) {
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth(),
                     )
-                    OutlinedButton(onClick = { vm.setGen(gen) }, shape = MaterialTheme.shapes.medium) {
+                    OutlinedButton(onClick = { vm.setGen(gen) }, shape = MaterialTheme.shapes.extraLarge) {
                         Text("salvar modelo")
                     }
                 }
@@ -315,7 +344,7 @@ fun SettingsScreen(vm: AxionViewModel, onBack: () -> Unit) {
                         maxLines = 4,
                         modifier = Modifier.fillMaxWidth(),
                     )
-                    OutlinedButton(onClick = { vm.setPersona(p) }, shape = MaterialTheme.shapes.medium) {
+                    OutlinedButton(onClick = { vm.setPersona(p) }, shape = MaterialTheme.shapes.extraLarge) {
                         Text("salvar identidade")
                     }
                 }
@@ -325,7 +354,7 @@ fun SettingsScreen(vm: AxionViewModel, onBack: () -> Unit) {
             item {
                 SettingsCard(title = "conta") {
                     Text("logado como ${s.userName.ifBlank { "—" }}", style = MaterialTheme.typography.bodyMedium)
-                    OutlinedButton(onClick = { vm.logout() }, shape = MaterialTheme.shapes.medium) {
+                    OutlinedButton(onClick = { vm.logout() }, shape = MaterialTheme.shapes.extraLarge) {
                         Text("sair (revoga o token)")
                     }
                 }
@@ -363,7 +392,7 @@ private fun SettingsCard(
     subtitle: String? = null,
     content: @Composable () -> Unit,
 ) {
-    GlassSurface(Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.large) {
+    GlassSurface(Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.large, solid = true) {
         Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Text(title, style = MaterialTheme.typography.titleMedium)
             subtitle?.let {

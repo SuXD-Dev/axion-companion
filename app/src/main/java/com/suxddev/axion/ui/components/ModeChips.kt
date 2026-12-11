@@ -2,6 +2,7 @@ package com.suxddev.axion.ui.components
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
@@ -20,6 +21,8 @@ import com.suxddev.axion.data.GenPrefs
  * Chips de modo no composer: chat / work / lol.
  * NoThinking é um MODO SEPARADO (regra do projeto): botão próprio, com pop-up de
  * aviso ao ativar — nunca misturado com outro toggle. Ativo → think:false real.
+ *
+ * Chips totalmente redondos: pill de pill, leitura instantânea de "chip".
  */
 @Composable
 fun ModeChips(
@@ -37,7 +40,7 @@ fun ModeChips(
                 selected = mode == id,
                 onClick = { onMode(id) },
                 label = { Text(label) },
-                shape = MaterialTheme.shapes.small,
+                shape = CircleShape,
             )
         }
         FilterChip(
@@ -46,7 +49,7 @@ fun ModeChips(
                 if (gen.noThink) onGen(gen.copy(noThink = false)) else showNoThinkWarning = true
             },
             label = { Text("nothinking") },
-            shape = MaterialTheme.shapes.small,
+            shape = CircleShape,
             colors = FilterChipDefaults.filterChipColors(
                 selectedContainerColor = c.tertiaryContainer,
                 selectedLabelColor = c.onTertiaryContainer,

@@ -11,7 +11,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -24,7 +23,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.zIndex
 import com.suxddev.axion.theme.GlassSurface
 import com.suxddev.axion.theme.LocalEraSpec
@@ -51,14 +52,21 @@ fun WallpaperBackground(modifier: Modifier = Modifier) {
         Box(
             Modifier
                 .align(Alignment.TopEnd)
-                .size(280.dp)
-                .background(Brush.radialGradient(listOf(c.primary.copy(alpha = 0.22f), c.primary.copy(alpha = 0f))), CircleShape),
+                .size(300.dp)
+                .background(Brush.radialGradient(listOf(c.primary.copy(alpha = 0.26f), c.primary.copy(alpha = 0f))), CircleShape),
         )
         Box(
             Modifier
                 .align(Alignment.BottomStart)
-                .size(320.dp)
-                .background(Brush.radialGradient(listOf(c.secondary.copy(alpha = 0.16f), c.secondary.copy(alpha = 0f))), CircleShape),
+                .size(340.dp)
+                .background(Brush.radialGradient(listOf(c.secondary.copy(alpha = 0.18f), c.secondary.copy(alpha = 0f))), CircleShape),
+        )
+        Box(
+            Modifier
+                .align(Alignment.TopStart)
+                .padding(top = 200.dp)
+                .size(200.dp)
+                .background(Brush.radialGradient(listOf(c.tertiary.copy(alpha = 0.12f), c.tertiary.copy(alpha = 0f))), CircleShape),
         )
     }
 }
@@ -82,7 +90,7 @@ fun AppRoot(vm: AxionViewModel) {
             }
         }
 
-        // toast global de vidro (some sozinho depois de 3.4s)
+        // toast global de vidro (chrome — aqui vidro é permitido; some sozinho depois de 3.4s)
         AnimatedVisibility(
             visible = vm.toast != null,
             enter = fadeIn(LocalEraSpec.current.motion.enter()),
@@ -116,18 +124,24 @@ fun Splash() {
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
     ) {
-        Text("Axion", style = MaterialTheme.typography.displayMedium, color = c.primary)
+        Text(
+            "Axion",
+            style = MaterialTheme.typography.displayMedium.copy(
+                color = Color.Unspecified,
+                brush = Brush.linearGradient(listOf(c.primary, c.secondary)),
+            ),
+        )
         Text(
             "COLD EDITION",
-            style = MaterialTheme.typography.labelMedium,
+            style = MaterialTheme.typography.labelLarge.copy(letterSpacing = 4.sp),
             color = c.onSurfaceVariant,
-            modifier = Modifier.padding(top = 8.dp),
+            modifier = Modifier.padding(top = 10.dp),
         )
         Text(
             "Axion · SuXD-Dev · [suxd@sm-a576b]",
             style = MaterialTheme.typography.bodySmall,
-            color = c.onSurfaceVariant,
-            modifier = Modifier.padding(top = 32.dp),
+            color = c.onSurfaceVariant.copy(alpha = 0.7f),
+            modifier = Modifier.padding(top = 36.dp),
         )
     }
 }
