@@ -3,8 +3,6 @@ package com.suxddev.axion.ui
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -20,15 +18,12 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Send
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Menu
 import androidx.compose.material.icons.filled.Settings
@@ -41,9 +36,9 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalDrawerSheet
 import androidx.compose.material3.ModalNavigationDrawer
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SmallFloatingActionButton
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
@@ -57,10 +52,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.SolidColor
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.suxddev.axion.theme.GlassSurface
@@ -92,46 +84,30 @@ fun ChatScreen(vm: AxionViewModel, onNavigate: (Screen) -> Unit) {
         drawerState = drawerState,
         drawerContent = {
             ModalDrawerSheet(drawerShape = MaterialTheme.shapes.large) {
-                Column(Modifier.padding(horizontal = 16.dp, vertical = 20.dp)) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text("Axion", style = MaterialTheme.typography.titleLarge, color = c.primary)
-                        Spacer(Modifier.width(10.dp))
-                        Text("conversas", style = MaterialTheme.typography.labelLarge, color = c.onSurfaceVariant)
-                    }
-                    Spacer(Modifier.height(16.dp))
-                    LazyColumn {
-                        items(vm.sessions, key = { it.id }) { s ->
-                            val selected = s.id == vm.sid
-                            Row(
-                                Modifier
-                                    .fillMaxWidth()
-                                    .clip(MaterialTheme.shapes.small)
-                                    .background(if (selected) c.primaryContainer else Color.Transparent)
-                                    .clickable {
-                                        vm.openSession(s.id)
-                                        scope.launch { drawerState.close() }
-                                    }
-                                    .padding(start = 12.dp, end = 2.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                            ) {
-                                Text(
-                                    s.title,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    color = if (selected) c.onPrimaryContainer else c.onSurface,
-                                    modifier = Modifier
-                                        .weight(1f)
-                                        .padding(vertical = 12.dp),
-                                )
-                                IconButton(onClick = { vm.delSession(s.id) }) {
-                                    Icon(
-                                        Icons.Filled.Delete,
-                                        contentDescription = "apagar",
-                                        tint = if (selected) c.onPrimaryContainer else c.onSurfaceVariant,
-                                        modifier = Modifier.size(18.dp),
-                                    )
-                                }
+                Text(
+                    "conversas",
+                    style = MaterialTheme.typography.titleMedium,
+                    modifier = Modifier.padding(20.dp),
+                )
+                LazyColumn {
+                    items(vm.sessions, key = { it.id }) { s ->
+                        Row(
+                            Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 12.dp, vertical = 4.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            TextButtonRow(
+                                title = s.title,
+                                selected = s.id == vm.sid,
+                                onClick = {
+                                    vm.openSession(s.id)
+                                    scope.launch { drawerState.close() }
+                                },
+                                modifier = Modifier.weight(1f),
+                            )
+                            IconButton(onClick = { vm.delSession(s.id) }) {
+                                Icon(Icons.Filled.Close, contentDescription = "apagar", tint = c.onSurfaceVariant)
                             }
                         }
                     }
@@ -159,7 +135,7 @@ fun ChatScreen(vm: AxionViewModel, onNavigate: (Screen) -> Unit) {
                                 false -> c.error
                                 null -> c.onSurfaceVariant
                             }
-                            Canvas(Modifier.size(8.dp)) {
+                            androidx.compose.foundation.Canvas(Modifier.size(8.dp)) {
                                 drawCircle(dot)
                             }
                             if (vm.health?.busy == true) {
@@ -224,27 +200,24 @@ fun ChatScreen(vm: AxionViewModel, onNavigate: (Screen) -> Unit) {
                         GlassSurface(
                             Modifier
                                 .fillMaxWidth()
-                                .padding(horizontal = 14.dp, vertical = 4.dp),
+                                .padding(horizontal = 12.dp, vertical = 4.dp),
                             shape = MaterialTheme.shapes.medium,
-                            solid = true,
                             tint = c.errorContainer,
                         ) {
                             Text(
                                 it,
                                 color = c.onErrorContainer,
                                 style = MaterialTheme.typography.bodySmall,
-                                modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
+                                modifier = Modifier.padding(12.dp),
                             )
                         }
                     }
 
-                    // composer: chrome de vidro, campo DE DENTRO (sem caixa dentro de caixa),
-                    // botão de enviar circular cheio com peso visual de botão de verdade
                     GlassSurface(
                         Modifier
                             .fillMaxWidth()
-                            .padding(horizontal = 14.dp, vertical = 10.dp),
-                        shape = MaterialTheme.shapes.extraLarge,
+                            .padding(12.dp),
+                        shape = MaterialTheme.shapes.large,
                     ) {
                         Column(Modifier.padding(12.dp)) {
                             ModeChips(
@@ -254,57 +227,28 @@ fun ChatScreen(vm: AxionViewModel, onNavigate: (Screen) -> Unit) {
                                 onGen = { vm.setGen(it) },
                             )
                             Row(
-                                Modifier.padding(top = 6.dp),
+                                Modifier.padding(top = 8.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                             ) {
-                                BasicTextField(
+                                OutlinedTextField(
                                     value = vm.input,
                                     onValueChange = { vm.input = it },
-                                    modifier = Modifier
-                                        .weight(1f)
-                                        .padding(vertical = 10.dp),
-                                    textStyle = MaterialTheme.typography.bodyLarge.copy(color = c.onSurface),
-                                    cursorBrush = SolidColor(c.primary),
+                                    placeholder = { Text("fala com o Axion…") },
+                                    shape = MaterialTheme.shapes.medium,
                                     maxLines = 4,
-                                    decorationBox = { inner ->
-                                        Box {
-                                            if (vm.input.isBlank()) {
-                                                Text(
-                                                    "fala com o Axion…",
-                                                    style = MaterialTheme.typography.bodyLarge,
-                                                    color = c.onSurfaceVariant.copy(alpha = 0.55f),
-                                                )
-                                            }
-                                            inner()
-                                        }
-                                    },
+                                    modifier = Modifier.weight(1f),
                                 )
-                                Spacer(Modifier.width(10.dp))
+                                Spacer(Modifier.width(8.dp))
                                 if (vm.streaming) {
-                                    Surface(
-                                        onClick = { vm.stopGen() },
-                                        shape = CircleShape,
-                                        color = c.errorContainer,
-                                        contentColor = c.onErrorContainer,
-                                        modifier = Modifier.size(44.dp),
-                                    ) {
-                                        Box(contentAlignment = Alignment.Center) {
-                                            Icon(Icons.Filled.Stop, "parar", modifier = Modifier.size(20.dp))
-                                        }
+                                    IconButton(onClick = { vm.stopGen() }) {
+                                        Icon(Icons.Filled.Stop, contentDescription = "parar", tint = c.error)
                                     }
                                 } else {
-                                    val canSend = vm.input.isNotBlank()
-                                    Surface(
+                                    IconButton(
                                         onClick = { vm.send() },
-                                        enabled = canSend,
-                                        shape = CircleShape,
-                                        color = if (canSend) c.primary else c.surfaceContainerHigh,
-                                        contentColor = if (canSend) c.onPrimary else c.onSurfaceVariant,
-                                        modifier = Modifier.size(44.dp),
+                                        enabled = vm.input.isNotBlank(),
                                     ) {
-                                        Box(contentAlignment = Alignment.Center) {
-                                            Icon(Icons.AutoMirrored.Filled.Send, "enviar", modifier = Modifier.size(20.dp))
-                                        }
+                                        Icon(Icons.AutoMirrored.Filled.Send, contentDescription = "enviar", tint = c.primary)
                                     }
                                 }
                             }
@@ -320,30 +264,51 @@ fun ChatScreen(vm: AxionViewModel, onNavigate: (Screen) -> Unit) {
                         horizontalAlignment = Alignment.CenterHorizontally,
                     ) {
                         Text(
-                            "oi${if (vm.settings.userName.isNotBlank()) ", ${vm.settings.userName}" else ""}",
-                            style = MaterialTheme.typography.headlineMedium,
+                            "oi${if (vm.settings.userName.isNotBlank()) ", ${vm.settings.userName}" else ""} 👋",
+                            style = MaterialTheme.typography.headlineSmall,
                         )
                         Text(
                             "o axiond ${if (vm.healthOnline == true) "está online — manda a primeira mensagem" else "parece offline: o app abre mesmo assim. Confira a saúde do daemon no ⓘ"}",
                             style = MaterialTheme.typography.bodyMedium,
                             color = c.onSurfaceVariant,
-                            textAlign = TextAlign.Center,
-                            modifier = Modifier.padding(top = 10.dp),
+                            modifier = Modifier.padding(top = 8.dp),
                         )
                     }
                 } else {
                     LazyColumn(
                         state = listState,
                         modifier = Modifier.fillMaxSize(),
+                        verticalArrangement = Arrangement.spacedBy(2.dp),
                     ) {
-                        itemsIndexed(vm.msgs) { i, msg ->
-                            val prev = if (i > 0) vm.msgs[i - 1] else null
-                            val grouped = prev != null && prev.role == msg.role
-                            ChatBubble(msg, groupedWithPrev = grouped)
-                        }
+                        items(vm.msgs.size) { i -> ChatBubble(vm.msgs[i]) }
                     }
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun TextButtonRow(
+    title: String,
+    selected: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val c = MaterialTheme.colorScheme
+    GlassSurface(
+        modifier = modifier.clickable(onClick = onClick),
+        shape = MaterialTheme.shapes.medium,
+        tint = if (selected) c.primaryContainer else c.surface,
+    ) {
+        Text(
+            title,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            style = MaterialTheme.typography.bodyMedium,
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(14.dp),
+        )
     }
 }
