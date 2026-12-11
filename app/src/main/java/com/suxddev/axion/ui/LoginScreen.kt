@@ -4,7 +4,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.systemBarsPadding
@@ -22,13 +21,9 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.suxddev.axion.theme.GlassSurface
 import com.suxddev.axion.vm.AxionViewModel
 
@@ -49,22 +44,15 @@ fun LoginScreen(vm: AxionViewModel) {
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
     ) {
-        // wordmark com gradiente da paleta ativa (identidade COLD EDITION)
+        Text("Axion", style = MaterialTheme.typography.displaySmall, color = c.primary)
         Text(
-            "Axion",
-            style = MaterialTheme.typography.displayMedium.copy(
-                color = Color.Unspecified,
-                brush = Brush.linearGradient(listOf(c.primary, c.secondary)),
-            ),
-        )
-        Text(
-            "SUA IA · NO SEU APARELHO",
-            style = MaterialTheme.typography.labelMedium.copy(letterSpacing = 3.sp),
+            "sua IA, no seu aparelho",
+            style = MaterialTheme.typography.bodyMedium,
             color = c.onSurfaceVariant,
-            modifier = Modifier.padding(top = 8.dp, bottom = 28.dp),
+            modifier = Modifier.padding(top = 4.dp, bottom = 28.dp),
         )
 
-        GlassSurface(Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.extraLarge, solid = true) {
+        GlassSurface(Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.large) {
             Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 OutlinedTextField(
                     value = baseUrl,
@@ -96,11 +84,10 @@ fun LoginScreen(vm: AxionViewModel) {
                     GlassSurface(
                         Modifier.fillMaxWidth(),
                         shape = MaterialTheme.shapes.medium,
-                        solid = true,
                         tint = c.errorContainer,
                     ) {
                         Text(
-                            it,
+                            "⚠ $it",
                             color = c.onErrorContainer,
                             style = MaterialTheme.typography.bodySmall,
                             modifier = Modifier.padding(12.dp),
@@ -111,10 +98,8 @@ fun LoginScreen(vm: AxionViewModel) {
                 Button(
                     onClick = { vm.login(baseUrl, user, pass) },
                     enabled = !vm.loginBusy && user.isNotBlank() && pass.isNotBlank() && baseUrl.isNotBlank(),
-                    shape = MaterialTheme.shapes.extraLarge,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(52.dp),
+                    shape = MaterialTheme.shapes.medium,
+                    modifier = Modifier.fillMaxWidth(),
                 ) {
                     if (vm.loginBusy) CircularProgressIndicator(Modifier.padding(end = 8.dp), strokeWidth = 2.dp)
                     Text(if (vm.loginBusy) "entrando…" else "entrar")
@@ -125,7 +110,6 @@ fun LoginScreen(vm: AxionViewModel) {
                         user.ifBlank { "seu-nome" }
                     }",
                     style = MaterialTheme.typography.bodySmall,
-                    fontFamily = FontFamily.Monospace,
                     color = c.onSurfaceVariant,
                 )
             }
@@ -133,8 +117,8 @@ fun LoginScreen(vm: AxionViewModel) {
 
         Text(
             "Axion · SuXD-Dev · [suxd@sm-a576b]",
-            style = MaterialTheme.typography.labelSmall,
-            color = c.onSurfaceVariant.copy(alpha = 0.7f),
+            style = MaterialTheme.typography.bodySmall,
+            color = c.onSurfaceVariant,
             modifier = Modifier.padding(top = 28.dp),
         )
     }
