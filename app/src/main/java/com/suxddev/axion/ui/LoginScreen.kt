@@ -23,6 +23,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
@@ -49,7 +50,7 @@ fun LoginScreen(vm: AxionViewModel) {
         verticalArrangement = Arrangement.Center,
     ) {
         // wordmark com gradiente da paleta ativa (identidade COLD EDITION)
-        // ATENÇÃO: TextStyle.copy aceita `brush` OU `color` — nunca os dois juntos
+        // TextStyle.copy aceita `brush` OU `color` — nunca os dois juntos
         Text(
             "Axion",
             style = MaterialTheme.typography.displayMedium.copy(

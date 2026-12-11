@@ -127,7 +127,6 @@ fun Splash() {
         Text(
             "Axion",
             style = MaterialTheme.typography.displayMedium.copy(
-                color = Color.Unspecified,
                 brush = Brush.linearGradient(listOf(c.primary, c.secondary)),
             ),
         )
