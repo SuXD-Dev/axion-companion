@@ -3,6 +3,7 @@ package com.suxddev.axion.ui
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.util.Base64
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
@@ -48,8 +49,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.suxddev.axion.BuildConfig
+import com.suxddev.axion.R
 import com.suxddev.axion.data.GenPrefs
 import com.suxddev.axion.data.Persona
 import com.suxddev.axion.theme.EraPreset
@@ -66,6 +69,8 @@ import kotlinx.coroutines.withContext
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SettingsScreen(vm: AxionViewModel, onBack: () -> Unit) {
+    // voltar do sistema volta pro chat — não mata o app (targetSdk 36 / predictive back)
+    BackHandler(onBack = onBack)
     val c = MaterialTheme.colorScheme
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -135,7 +140,10 @@ fun SettingsScreen(vm: AxionViewModel, onBack: () -> Unit) {
                         modifier = Modifier.fillMaxWidth(),
                     )
                     OutlinedButton(
-                        onClick = { vm.setBaseUrl(url); vm.refreshHealthOnce() },
+                        onClick = {
+                            vm.setBaseUrl(url)
+                            vm.showToast("endereço salvo — conferindo o daemon…")
+                        },
                         shape = MaterialTheme.shapes.extraLarge,
                     ) { Text("salvar endereço") }
                 }
@@ -371,7 +379,7 @@ fun SettingsScreen(vm: AxionViewModel, onBack: () -> Unit) {
                         color = c.onSurfaceVariant,
                     )
                     Text(
-                        "Axion · SuXD-Dev · [suxd@sm-a576b]",
+                        stringResource(R.string.signature),
                         style = MaterialTheme.typography.bodySmall,
                         color = c.onSurfaceVariant,
                     )
