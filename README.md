@@ -40,7 +40,8 @@ O projeto compila inteiro no CI, sem precisar de SDK/JDK na sua máquina:
 
 1. Crie um repositório no GitHub e suba este projeto na branch `main`.
 2. O workflow `.github/workflows/android.yml` roda sozinho no push
-   (ou manualmente em *Actions → Android CI → Run workflow*).
+   (ou manualmente em *Actions → Android CI → Run workflow*). Ele monta o APK
+   **e** roda a suite JVM de testes do contrato (`testDebugUnitTest`).
 3. Baixe o APK em *Actions → <run> → Artifacts → `axion-companion-debug`*.
 4. Instale no aparelho (permite instalar apps de fontes desconhecidas).
 
