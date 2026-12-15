@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -79,13 +80,20 @@ fun ChatScreen(vm: AxionViewModel, onNavigate: (Screen) -> Unit) {
     val scope = rememberCoroutineScope()
     val listState = rememberLazyListState()
 
-    // rola junto com o streaming (só se já estiver perto do fim)
+    // rola junto com a conversa — mas só se já estiver perto do fim (usuário lendo
+    // histórico não é arrastado). 1º frame (sem layout ainda) também rola:
+    // sessão antiga abre no FIM, igual ao site.
     val lastLen = vm.msgs.lastOrNull()?.content?.length ?: 0
-    LaunchedEffect(vm.msgs.size, lastLen) {
-        if (vm.msgs.isNotEmpty()) {
-            val nearEnd = listState.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: 0
-            if (nearEnd >= vm.msgs.size - 3) listState.animateScrollToItem(vm.msgs.size - 1)
-        }
+    fun nearEnd(): Boolean {
+        val lastVisible = listState.layoutInfo.visibleItemsInfo.lastOrNull()?.index
+        return lastVisible == null || lastVisible >= vm.msgs.size - 3
+    }
+    LaunchedEffect(vm.msgs.size) {
+        if (vm.msgs.isNotEmpty() && nearEnd()) listState.animateScrollToItem(vm.msgs.size - 1)
+    }
+    LaunchedEffect(lastLen) {
+        // streaming: pulo seco (animate a cada token custa caro e treme)
+        if (vm.msgs.isNotEmpty() && nearEnd()) listState.scrollToItem(vm.msgs.size - 1)
     }
 
     ModalNavigationDrawer(
@@ -219,7 +227,9 @@ fun ChatScreen(vm: AxionViewModel, onNavigate: (Screen) -> Unit) {
                 }
             },
             bottomBar = {
-                Column(Modifier.imePadding()) {
+                // navigationBarsPadding: edge-to-edge não pode deixar o botão de enviar
+                // embaixo da barra de gestos do sistema (impossível de tocar)
+                Column(Modifier.navigationBarsPadding().imePadding()) {
                     vm.errBubble?.let {
                         GlassSurface(
                             Modifier
@@ -229,12 +239,25 @@ fun ChatScreen(vm: AxionViewModel, onNavigate: (Screen) -> Unit) {
                             solid = true,
                             tint = c.errorContainer,
                         ) {
-                            Text(
-                                it,
-                                color = c.onErrorContainer,
-                                style = MaterialTheme.typography.bodySmall,
-                                modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
-                            )
+                            Row(
+                                Modifier.padding(start = 14.dp, end = 4.dp, top = 12.dp, bottom = 12.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Text(
+                                    it,
+                                    color = c.onErrorContainer,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    modifier = Modifier.weight(1f),
+                                )
+                                IconButton(onClick = { vm.dismissErr() }) {
+                                    Icon(
+                                        Icons.Filled.Close,
+                                        contentDescription = "fechar erro",
+                                        tint = c.onErrorContainer,
+                                        modifier = Modifier.size(18.dp),
+                                    )
+                                }
+                            }
                         }
                     }
 

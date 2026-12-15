@@ -1,5 +1,6 @@
 package com.suxddev.axion.ui
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -14,6 +15,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
@@ -28,6 +30,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -42,6 +45,8 @@ import com.suxddev.axion.vm.AxionViewModel
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun HealthScreen(vm: AxionViewModel, onBack: () -> Unit) {
+    // voltar do sistema volta pro chat — não mata o app (targetSdk 36 / predictive back)
+    BackHandler(onBack = onBack)
     val c = MaterialTheme.colorScheme
 
     Scaffold(
@@ -163,6 +168,7 @@ fun HealthScreen(vm: AxionViewModel, onBack: () -> Unit) {
                             ) { Text("■ parar") }
                         }
                         if (vm.daemonLog.isNotEmpty()) {
+                            val logState = rememberLazyListState()
                             GlassSurface(
                                 Modifier
                                     .fillMaxWidth()
@@ -171,7 +177,7 @@ fun HealthScreen(vm: AxionViewModel, onBack: () -> Unit) {
                                 solid = true,
                                 tint = c.surfaceContainerLowest,
                             ) {
-                                LazyColumn(Modifier.padding(12.dp)) {
+                                LazyColumn(state = logState, modifier = Modifier.padding(12.dp)) {
                                     items(vm.daemonLog.size) { i ->
                                         Text(
                                             vm.daemonLog[i],
@@ -181,6 +187,10 @@ fun HealthScreen(vm: AxionViewModel, onBack: () -> Unit) {
                                         )
                                     }
                                 }
+                            }
+                            // log novo aparece no fim — sem isso o texto desce atrás da dobra
+                            LaunchedEffect(vm.daemonLog.size) {
+                                if (vm.daemonLog.isNotEmpty()) logState.scrollToItem(vm.daemonLog.size - 1)
                             }
                         }
                     }
