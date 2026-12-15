@@ -196,7 +196,8 @@ class AxionApi(
 
             override fun onFailure(eventSource: EventSource, t: Throwable?, response: Response?) {
                 val msg = when {
-                    t is IOException && (t.message?.contains("Canceled") == true) -> return // cancelamento local
+                    // cancelamento local (stop/logout): okhttp 4 manda "Canceled", okhttp 5 "canceled"
+                    t is IOException && (t.message?.contains("cancel", ignoreCase = true) == true) -> return
                     response != null && !response.isSuccessful -> {
                         val body = try {
                             response.body?.string().orEmpty()

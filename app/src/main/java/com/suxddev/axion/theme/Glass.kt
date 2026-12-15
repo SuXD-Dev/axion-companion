@@ -68,12 +68,21 @@ fun GlassSurface(
             }
         }
     } else {
-        // sólido/flat: sem blur, fill quase opaco — onde o texto mora, o fundo é firme
+        // sólido/flat: sem blur, fill quase opaco — onde o texto mora, o fundo é firme.
+        // Borda fina é TRAÇO DA ERA (subtleBorders — Refined); nas outras eras o tom da
+        // superfície separa sozinho e o contorno 1dp era só ruído visual em toda a UI.
+        val bordered = LocalEraSpec.current.traits.subtleBorders
         Box(
             modifier = modifier
                 .clip(actualShape)
                 .background(baseTint.copy(alpha = 0.97f))
-                .border(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f), actualShape),
+                .then(
+                    if (bordered) {
+                        Modifier.border(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f), actualShape)
+                    } else {
+                        Modifier
+                    },
+                ),
         ) {
             CompositionLocalProvider(LocalGlassDepth provides depth + 1) {
                 content()

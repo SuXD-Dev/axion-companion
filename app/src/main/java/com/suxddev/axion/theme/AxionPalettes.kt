@@ -24,10 +24,16 @@ private val WARNING = Color(0xFFFFC25B)
 private val DANGER = Color(0xFFFF7777)
 private val INFO = Color(0xFF69CAFF)
 
+/**
+ * Parser puro (sem android.graphics): valida 6 dígitos hex e empacota ARGB.
+ * null = hex inválido — NUNCA lança (a paleta vem do servidor, é dado externo).
+ * Puro também = testável na JVM sem o Android SDK.
+ */
 fun parseHex(hex: String): Color? {
     val h = hex.trim().removePrefix("#")
-    if (h.length != 6 || !h.all { it.isDigit() || it.lowercaseChar() in 'a'..'f' }) return null
-    return Color(android.graphics.Color.parseColor("#$h"))
+    if (h.length != 6) return null
+    val v = h.toIntOrNull(16) ?: return null
+    return Color(0xFF000000L or v.toLong())
 }
 
 fun Color.darken(t: Float): Color = lerp(this, Color.Black, t)
@@ -119,7 +125,7 @@ fun paletteFromCores(cores: List<String>): AxionPalette? {
     val text = g(4, Color(0xFFEAF1FF))
     val text2 = g(5, Color(0xFF8FA3CF))
     return AxionPalette(
-        dark = darkScheme(bg, bg2.darken(0.0f), p1, p2, text, text2),
+        dark = darkScheme(bg, bg2, p1, p2, text, text2),
         light = lightScheme(bg, p1, p2),
     )
 }
