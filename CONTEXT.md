@@ -1,4 +1,4 @@
-# CONTEXT — Axion Companion v1.0.0
+# CONTEXT — Axion Companion v1.1.1
 
 > Para qualquer IA/pessoa que continue este trabalho. Registra decisões, o que NÃO foi
 > verificado e pendências. Versão do app mora em UM lugar: `app/build.gradle.kts` (`versionName`).
@@ -77,6 +77,36 @@ O servidor e o site NÃO foram tocados. Todo o contrato abaixo foi lido no fonte
   no cliente SSE (re-POST silencioso duplicaria a resposta). **Reconexão do chat é
   MANUAL por design** (erro na tela → reenviar); cancelamento via botão stop + `/api/stop`.
 - **Prints das 6 eras**: pendentes de captura no aparelho (aceite do README).
+- **Revisão de bugs (2026-12-15, v1.1.1)**: passada completa com 14 correções:
+  1. **Login usava `mutableStateOf` SEM `remember`** — cada recomposição descartava o
+     texto digitado (campo "não aceitava" digitação). Corrigido + campos agora seguem o
+     settings carregado do DataStore (load é async) + toggle de visibilidade da senha.
+  2. Composer do chat sob a barra de gestos (`navigationBarsPadding` faltando no
+     bottomBar do Scaffold edge-to-edge).
+  3. Sessão antiga abria no TOPO: o efeito de scroll lia `layoutInfo` antes do 1º layout
+     (índice null → nunca rolava no primeiro frame). Agora: rola no 1º frame e segue o
+     streaming com pulo seco (animate só ao entrar mensagem nova).
+  4. `BackHandler` em saúde/ajustes: o voltar do sistema matava o app (targetSdk 36).
+  5. Race ao salvar endereço: `api.baseUrl` agora é setado síncrono no `setBaseUrl`.
+  6. URL sem esquema é normalizada (`192.168.0.2:3001` → `http://…`) no login e ajustes.
+  7. Stop manual (botão) gerava bolha de erro falsa: "Canceled" era checado com
+     case-sensitivo (okhttp 5 manda "canceled") + flag `manualStop` no VM.
+  8. Widget Glance parou de mentir "online": cache 2 min+ mostra "há HH:mm" e o ↻ com
+     falha grava marca `offline`.
+  9. `parseHex` era `android.graphics.Color.parseColor` sem try — crash potencial com
+     dado externo; agora é parser puro (e testável na JVM).
+  10. Borda 1dp sumiu das superfícies sólidas nas eras sem `subtleBorders` (era só ruído
+      visual; Refined continua com borda — traço da era).
+  11. Log do daemon: auto-scroll + janela deslizante de 400 linhas (jank em stream longo).
+  12. Toast sobe com o teclado (`imePadding`); bolha de erro ganhou X para fechar;
+      logout volta sempre pro chat.
+  13. Segundos do usage formatados com 1 decimal + Locale.
+  14. Assinatura hardcoded virou `stringResource(R.string.signature)` (splash/login/ajustes).
+- **Testes JVM do contrato**: `app/src/test/…/ContractTest.kt` (health, sessões, filtro
+  de `[SAÍDA DO TERMINAL]`, paleta por visão, `parseHex`, fallbacks, enums, glass por
+  era). Validado em build local (JDK 17 portátil + plataforma 37.2): assembleDebug verde
+  e 16/16 testes passando antes do push. Teste no axiond REAL ainda pendente —
+  compilar + contrato verde ≠ device ok.
 
 ## 5. Pendências para a próxima versão
 
