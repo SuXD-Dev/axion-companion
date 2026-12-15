@@ -82,11 +82,16 @@ class AxionViewModel(app: Application) : AndroidViewModel(app) {
         private set
 
     private var chatStream: EventSource? = null
+    private var manualStop = false // stop/logout: a queda do SSE é esperada, não é erro
     private var healthJob: Job? = null
     private val daemon = DaemonController(
         api = api,
         scope = viewModelScope,
-        onLog = { line -> viewModelScope.launch(Dispatchers.Main) { daemonLog.add(line) } },
+        onLog = { line -> viewModelScope.launch(Dispatchers.Main) {
+            // janela deslizante: log do PTY não cresce sem limite (stream longo = jank)
+            if (daemonLog.size >= 400) daemonLog.removeAt(0)
+            daemonLog.add(line)
+        } },
         onStateChange = { busy -> viewModelScope.launch(Dispatchers.Main) { daemonBusy = busy } },
         onFinished = { viewModelScope.launch(Dispatchers.Main) { refreshHealthOnce() } },
     )
@@ -144,8 +149,9 @@ class AxionViewModel(app: Application) : AndroidViewModel(app) {
         loginError = null
         viewModelScope.launch {
             try {
-                store.setBaseUrl(baseUrl)
-                api.baseUrl = baseUrl.trim().trimEnd('/')
+                val u = normalizeUrl(baseUrl)
+                store.setBaseUrl(u)
+                api.baseUrl = u
                 val (token, name) = api.login(user.trim(), pass)
                 TokenVault.save(getApplication(), token)
                 store.setUserName(name)
@@ -380,6 +386,7 @@ class AxionViewModel(app: Application) : AndroidViewModel(app) {
             if (text == null) input = ""
             msgs.add(ChatMsg(role = "user", content = content))
             errBubble = null
+            manualStop = false
             streaming = true
             val gen = settings.gen
             chatStream = api.chat(
@@ -393,7 +400,12 @@ class AxionViewModel(app: Application) : AndroidViewModel(app) {
                     override fun onEvent(type: String, data: JSONObject) = main { handleEv(type, data) }
 
                     override fun onFailure(message: String) = main {
-                        errBubble = "⚠ $message"
+                        if (manualStop) {
+                            // fomos NÓS que paramos (botão stop): queda esperada, sem erro na tela
+                            manualStop = false
+                        } else {
+                            errBubble = "⚠ $message"
+                        }
                         finishStream()
                     }
 
@@ -414,8 +426,10 @@ class AxionViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun stopGen() {
+        manualStop = true
         chatStream?.cancel()
         chatStream = null
+        errBubble = null
         viewModelScope.launch(Dispatchers.IO) {
             try {
                 api.stop(sid)
@@ -478,7 +492,25 @@ class AxionViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun setBaseUrl(url: String) {
-        viewModelScope.launch { store.setBaseUrl(url) }
+        // api.baseUrl É AGORA, síncrono: o health que vem depois precisa bater no
+        // endereço NOVO — a gravação no DataStore é async e o collector demora um frame
+        val u = normalizeUrl(url)
+        api.baseUrl = u
+        viewModelScope.launch {
+            store.setBaseUrl(u)
+            refreshHealthOnce()
+        }
+    }
+
+    /** Sem esquema → http:// (o app fala com o axiond na LAN do próprio usuário). */
+    private fun normalizeUrl(raw: String): String {
+        val u = raw.trim().trimEnd('/')
+        return if (u.startsWith("http://") || u.startsWith("https://")) u else "http://$u"
+    }
+
+    /** Fecha a bolha de erro do composer (X). */
+    fun dismissErr() {
+        errBubble = null
     }
 
     fun setPersona(p: com.suxddev.axion.data.Persona) {

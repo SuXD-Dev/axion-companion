@@ -15,6 +15,7 @@ import androidx.glance.appwidget.action.ActionCallback
 import androidx.glance.appwidget.action.actionRunCallback
 import androidx.glance.appwidget.cornerRadius
 import androidx.glance.appwidget.provideContent
+import androidx.compose.runtime.remember
 import androidx.glance.background
 import androidx.glance.layout.Alignment
 import androidx.glance.layout.Column
@@ -39,6 +40,9 @@ import org.json.JSONObject
  * Widget de saúde do axiond na home (Glance).
  * Lê o cache que o app grava a cada poll de /api/health (12s com o app aberto);
  * o botão ↻ busca na hora. Sem token na tela — só status.
+ *
+ * Honestidade do status: o cache velho (2 min+) NÃO conta como "online" — mostra
+ * "há HH:mm"; e quando o ↻ falha, grava marca "offline" em vez de exibir status falso.
  */
 class AxionHealthWidget : GlanceAppWidget() {
 
@@ -62,8 +66,12 @@ private fun WidgetContent(cached: String?) {
             null
         }
     }
-    val online = j != null
+    val now = remember { System.currentTimeMillis() }
+    val markedOffline = j?.optBoolean("offline") == true
     val updated = j?.optLong("ts", 0L) ?: 0L
+    // sem refresh há 2 min+ (app fechado, daemon parado) = informação velha, não "online"
+    val stale = updated <= 0L || now - updated > 120_000L
+    val online = j != null && !markedOffline && !stale
     val time = if (updated > 0) SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date(updated)) else "—"
 
     Column(
@@ -85,7 +93,12 @@ private fun WidgetContent(cached: String?) {
             )
             Spacer(GlanceModifier.width(8.dp))
             Text(
-                if (online) "● online" else "● sem dados",
+                when {
+                    j == null -> "● sem dados"
+                    markedOffline -> "● offline"
+                    stale -> "● há $time"
+                    else -> "● online"
+                },
                 style = TextStyle(
                     color = if (online) GlanceTheme.colors.primary else GlanceTheme.colors.error,
                     fontSize = 12.sp,
@@ -99,13 +112,17 @@ private fun WidgetContent(cached: String?) {
             )
         }
         Text(
-            if (online) j!!.optString("model", "modelo ?") else "abre o app ou toca ↻",
+            when {
+                j == null -> "abre o app ou toca ↻"
+                markedOffline -> "o daemon parou de responder"
+                else -> j.optString("model", "modelo ?")
+            },
             style = TextStyle(color = GlanceTheme.colors.onSurface, fontSize = 13.sp),
             maxLines = 1,
         )
         Text(
-            if (online) {
-                "v${j!!.optString("version")} · ${j.optInt("threads")} threads" +
+            if (j != null && !markedOffline) {
+                "v${j.optString("version")} · ${j.optInt("threads")} threads" +
                     (if (j.optBoolean("busy")) " · gerando…" else "") + " · $time"
             } else {
                 "o daemon pode estar parado"
@@ -134,7 +151,17 @@ class RefreshHealthAction : ActionCallback {
                 .put("ts", System.currentTimeMillis())
             store.setLastHealth(j.toString())
         } catch (e: Exception) {
-            // offline: mantém o cache antigo na tela
+            // offline DE VERDADE: grava a marca para o widget não ficar "online" pra sempre
+            try {
+                store.setLastHealth(
+                    JSONObject()
+                        .put("offline", true)
+                        .put("ts", System.currentTimeMillis())
+                        .toString(),
+                )
+            } catch (e2: Exception) {
+                // keystore/datastore indisponível: mantém o que tinha
+            }
         }
         AxionHealthWidget().update(context, glanceId)
     }
