@@ -9,12 +9,14 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -24,9 +26,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.zIndex
+import com.suxddev.axion.R
 import com.suxddev.axion.theme.GlassSurface
 import com.suxddev.axion.theme.LocalEraSpec
 import com.suxddev.axion.theme.LocalHazeState
@@ -76,6 +80,11 @@ fun AppRoot(vm: AxionViewModel) {
     var screen by remember { mutableStateOf(Screen.CHAT) }
     val haze = LocalHazeState.current
 
+    // logout volta sempre pro chat — sem isso o re-login caía na última tela aberta
+    LaunchedEffect(vm.auth) {
+        if (vm.auth != Auth.OK) screen = Screen.CHAT
+    }
+
     Box(Modifier.fillMaxSize()) {
         // a fonte do blur fica ATRÁS de tudo (vidro nunca é ancestral de vidro)
         WallpaperBackground(Modifier.fillMaxSize().hazeSource(haze))
@@ -97,6 +106,7 @@ fun AppRoot(vm: AxionViewModel) {
             exit = fadeOut(LocalEraSpec.current.motion.exit()),
             modifier = Modifier
                 .align(Alignment.BottomCenter)
+                .imePadding() // sobe com o teclado aberto, nunca fica atrás do IME
                 .zIndex(10f),
         ) {
             GlassSurface(
@@ -137,7 +147,7 @@ fun Splash() {
             modifier = Modifier.padding(top = 10.dp),
         )
         Text(
-            "Axion · SuXD-Dev · [suxd@sm-a576b]",
+            stringResource(R.string.signature),
             style = MaterialTheme.typography.bodySmall,
             color = c.onSurfaceVariant.copy(alpha = 0.7f),
             modifier = Modifier.padding(top = 36.dp),

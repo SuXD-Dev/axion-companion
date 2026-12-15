@@ -26,6 +26,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.suxddev.axion.api.ChatMsg
 import com.suxddev.axion.theme.GlassSurface
+import java.util.Locale
 
 /**
  * Bolha de chat.
@@ -123,7 +124,8 @@ fun ChatBubble(msg: ChatMsg, groupedWithPrev: Boolean = false) {
                             }
                             msg.usage?.let { u ->
                                 Text(
-                                    "${u.generated} tok · ${u.ms / 1000.0}s",
+                                    "${u.generated} tok · " +
+                                        String.format(Locale.getDefault(), "%.1f", u.ms / 1000.0) + "s",
                                     style = MaterialTheme.typography.labelSmall,
                                     color = c.onSurfaceVariant.copy(alpha = 0.8f),
                                 )

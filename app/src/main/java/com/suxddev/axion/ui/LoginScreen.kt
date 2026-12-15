@@ -11,32 +11,49 @@ import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Visibility
+import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.foundation.layout.size
+import com.suxddev.axion.R
 import com.suxddev.axion.theme.GlassSurface
 import com.suxddev.axion.vm.AxionViewModel
 
 @Composable
 fun LoginScreen(vm: AxionViewModel) {
-    var baseUrl by mutableStateOf(vm.settings.baseUrl)
-    var user by mutableStateOf(vm.settings.userName)
-    var pass by mutableStateOf("")
+    // CRÍTICO: estado local PRECISA de remember — sem ele toda recomposição descarta
+    // o que foi digitado (o campo "não aceitava" texto). E enquanto a edição é null,
+    // o campo segue o que o VM carregou do DataStore (o load é async: a tela pode
+    // compor ANTES do endereço salvo chegar).
+    var baseUrlEdit by remember { mutableStateOf<String?>(null) }
+    var userEdit by remember { mutableStateOf<String?>(null) }
+    var pass by remember { mutableStateOf("") }
+    val baseUrl = baseUrlEdit ?: vm.settings.baseUrl
+    val user = userEdit ?: vm.settings.userName
+    var showPass by remember { mutableStateOf(false) }
     val c = MaterialTheme.colorScheme
 
     Column(
@@ -68,7 +85,7 @@ fun LoginScreen(vm: AxionViewModel) {
             Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 OutlinedTextField(
                     value = baseUrl,
-                    onValueChange = { baseUrl = it },
+                    onValueChange = { baseUrlEdit = it },
                     label = { Text("Endereço do axiond") },
                     placeholder = { Text("http://192.168.1.234:3001") },
                     singleLine = true,
@@ -77,7 +94,7 @@ fun LoginScreen(vm: AxionViewModel) {
                 )
                 OutlinedTextField(
                     value = user,
-                    onValueChange = { user = it },
+                    onValueChange = { userEdit = it },
                     label = { Text("Usuário") },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth(),
@@ -87,8 +104,17 @@ fun LoginScreen(vm: AxionViewModel) {
                     onValueChange = { pass = it },
                     label = { Text("Senha") },
                     singleLine = true,
-                    visualTransformation = PasswordVisualTransformation(),
+                    visualTransformation = if (showPass) VisualTransformation.None else PasswordVisualTransformation(),
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+                    trailingIcon = {
+                        IconButton(onClick = { showPass = !showPass }) {
+                            Icon(
+                                if (showPass) Icons.Filled.VisibilityOff else Icons.Filled.Visibility,
+                                contentDescription = if (showPass) "ocultar senha" else "mostrar senha",
+                                modifier = Modifier.size(18.dp),
+                            )
+                        }
+                    },
                     modifier = Modifier.fillMaxWidth(),
                 )
 
@@ -132,7 +158,7 @@ fun LoginScreen(vm: AxionViewModel) {
         }
 
         Text(
-            "Axion · SuXD-Dev · [suxd@sm-a576b]",
+            stringResource(R.string.signature),
             style = MaterialTheme.typography.labelSmall,
             color = c.onSurfaceVariant.copy(alpha = 0.7f),
             modifier = Modifier.padding(top = 28.dp),
