@@ -365,7 +365,7 @@ class AxionViewModel(app: Application) : AndroidViewModel(app) {
                 showToast(e.optString("message", "erro"))
             }
             // cmd/approval/search/memory/pipeline: o app V1 é chat puro — os eventos de
-            // terminal interativo ficam para uma próxima versão (ver CONTEXT.md)
+            // terminal interativo ficam para uma próxima versão (ver docs/CONTEXT.md)
         }
     }
 

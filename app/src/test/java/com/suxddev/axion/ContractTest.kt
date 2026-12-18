@@ -25,7 +25,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
- * Contrato do axiond verificado no fonte (CONTEXT.md §2) — o que roda no CI
+ * Contrato do axiond verificado no fonte (docs/CONTEXT.md §2) — o que roda no CI
  * junto do assembleDebug (testDebugUnitTest). Tudo puro-JVM: sem device,
  * sem Android SDK, sem rede.
  */
