@@ -2,6 +2,11 @@
 
 > Para qualquer IA/pessoa que continue este trabalho. Registra decisões, o que NÃO foi
 > verificado e pendências. Versão do app mora em UM lugar: `app/build.gradle.kts` (`versionName`).
+> 
+> **v2.0.0 — sistema de SKINS**: EraPreset foi substituído por `Skin` (OPEN/CRAIL/SPARK/AXION).
+> Referências de design extraídas dos apps reais (ChatGPT `#212121`/`#10A37F`, Claude
+> `#F0EEE6`/`#D97757` + respostas serif, Gemini `#131314` + gradiente no enviar), levemente
+> modificadas. Clones RE no GitHub foram pesquisados e descartados (0–2★, mortos).
 
 ## 1. O que este app é
 

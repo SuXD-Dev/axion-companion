@@ -1,7 +1,7 @@
 package com.suxddev.axion.data
 
 import com.suxddev.axion.api.AxionApi
-import com.suxddev.axion.theme.EraPreset
+import com.suxddev.axion.theme.Skin
 import com.suxddev.axion.theme.MonetMode
 import org.json.JSONObject
 
@@ -25,7 +25,7 @@ class CloudSync(
     /** snapshot local das prefs do app (dentro da chave "app" do blob) */
     private fun appBlob(s: AppSettings): JSONObject = JSONObject()
         .put("baseUrl", s.baseUrl)
-        .put("era", s.era.id)
+        .put("skin", s.skin.id)
         .put("monet", s.monet.id)
         .put("glass", s.glassOverride?.toString() ?: "")
         .put("cores", s.axionCores.joinToString(","))
@@ -78,7 +78,7 @@ class CloudSync(
             if (ts <= s.cloudTs) return
             val app = prefs.optJSONObject("app")
             if (app != null) {
-                EraPreset.fromId(app.optString("era")).let { store.setEra(it) }
+                Skin.fromId(app.optString("skin")).let { store.setSkin(it) }
                 MonetMode.fromId(app.optString("monet")).let { store.setMonet(it) }
                 when (app.optString("glass")) {
                     "true" -> store.setGlassOverride(true)

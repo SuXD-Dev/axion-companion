@@ -1,4 +1,4 @@
-# AxionApp - O mais novo app Android da [AxionAI](https://github.com/SuXD-Dev/Axion)
+# AxionApp v2.0 — O mais novo app Android da [AxionAI](https://github.com/SuXD-Dev/Axion)
 
 **Cliente Android nativo do axiond** — sua IA pessoal rodando no seu próprio celular
 (Samsung Galaxy A57 5G via Termux), sem nuvem de terceiros. (depende se vc usar API Keys)
@@ -8,7 +8,25 @@ Kotlin 2.5 · Jetpack Compose · Material 3 · Liquid Glass dark-first · minSdk
 > O app é **cliente puro**: não modifica o `axiond` nem o site. Tudo que ele faz usa a API
 > pública do servidor, no mesmo origin/porta do site (padrão `http://192.168.1.234:3001`).
 
-## O que tem na V1.0
+## O que tem na V2.0
+
+- **4 skins completas** — aparência inteira selecionável nos ajustes, cada uma com paleta,
+  formas, tipografia, estilo de bolha e composer próprios:
+  - **Open** (inspirada no ChatGPT): grafite `#212121`, verde `#10A37F`, botão de enviar
+    branco com seta pra cima, resposta em texto solto;
+  - **Crail** (inspirada no Claude): marfim `#F0EEE6` + terracota `#D97757`, respostas em
+    **serif** (PT Serif, no espírito de Tiempos), bordas finas;
+  - **Spark** (inspirada no Gemini): `#131314`, gradiente azul→roxo→rosa no enviar com ✦,
+    springs elásticos;
+  - **Axion** (COLD EDITION original): azul/violeta sobre `#0a0d14`, orbes, Liquid Glass,
+    dark-first sempre.
+- **Chat refeito na anatomia dos apps reais**: bolha do usuário pelo conteúdo (canto
+  rabo), resposta do assistente SEM bolha, raciocínio recolhível, botão copiar real,
+  fontes clicáveis, erro inline com X, empty state com sugestões, drawer com CTA
+  "nova conversa".
+- Migração silenciosa: prefs de "era" antigas caem na skin Axion — nada quebra.
+
+## O que vem da V1.0
 
 - **Chat com streaming** — `POST /api/chat` (SSE): tokens em tempo real, `reasoning`
   à parte da resposta, AxionAI `erase` (a IA apaga e reescreve), fontes, uso de tokens.
@@ -25,14 +43,15 @@ Kotlin 2.5 · Jetpack Compose · Material 3 · Liquid Glass dark-first · minSdk
 
 | Dimensão | O que manda | Opções |
 | --- | --- | --- |
-| **Era** | formas, movimento, tipografia, densidade | Material 2 · Material You · Material Refined · Expressive 1 · Expressive 2 · MiuiX |
-| **Monet** | cores (recolore, **nunca re-forma**) | `off` (identidade Axion) · `system` (dynamic color Android 12+) · `axion` (visão) |
-| **Liquid Glass** | camada de vidro por cima de tudo | padrão da era · ligado · desligado |
+| **Skin** | TUDO visual: paleta, formas, tipografia, bolhas, composer, fundo | Open · Crail · Spark · Axion |
+| **Monet** | cores (recolore, **nunca re-forma**) | `off` (paleta da skin) · `system` (dynamic color Android 12+) · `axion` (visão) |
+| **Liquid Glass** | camada de vidro por cima de tudo | padrão da skin · ligado · desligado |
 
-Regras fixas: dark-first (light clássico só no Material You, seguindo o sistema) ·
-movimento 100–300 ms com ease-out/ease-in e springs onde a era pede · blur real via
+Regras fixas: Axion é dark-first sempre; Open/Crail/Spark seguem o dark do sistema ·
+movimento 120–300 ms com ease-out/ease-in e springs onde a skin pede · blur real via
 Haze com fallback "flat" em hardware fraco · vidro só em chrome funcional, nunca
-vidro sobre vidro.
+vidro sobre vidro · as skins são inspiradas nos apps reais de IA (ChatGPT, Claude,
+Gemini) com paletas/formas próprias, levemente modificadas.
 
 ## Build (GitHub Actions — recomendado)
 
@@ -67,10 +86,10 @@ conhecido (o app atualiza o cache a cada 12 s quando aberto) e tem botão ↻ pa
 buscar na hora. Atualização periódica em background fica para a próxima versão
 (ver `CONTEXT.md`).
 
-## Prints das 6 eras
+## Prints das 4 skins
 
 Pendente: capturar no aparelho após o primeiro build do CI (ver checklist em `CONTEXT.md`).
-Cada era troca formas/movimento/tipografia de forma visível; o Monet só recolore.
+Cada skin troca paleta/formas/tipografia/bolhas/composer de forma visível; o Monet só recolore.
 
 ## Estrutura
 
@@ -79,7 +98,7 @@ app/src/main/java/com/suxddev/axion/
   MainActivity.kt          # tema + root
   api/                     # AxionApi (Bearer + SSE), modelos do contrato real
   data/                    # DataStore, TokenVault (Keystore), CloudSync (merge /api/prefs)
-  theme/                   # eras, Monet, paletas (mesma matemática do site), Liquid Glass
+  theme/                   # skins (Open/Crail/Spark/Axion), Monet, paletas, Liquid Glass
   ui/                      # login, chat, saúde, ajustes + componentes
   daemon/                  # toggle do axiond via PTY
   widget/                  # widget Glance de saúde

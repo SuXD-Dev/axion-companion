@@ -66,14 +66,19 @@ fun LoginScreen(vm: AxionViewModel) {
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
     ) {
-        // wordmark com gradiente da paleta ativa (identidade COLD EDITION)
-        // TextStyle.copy aceita `brush` OU `color` — nunca os dois juntos
-        Text(
-            "Axion",
-            style = MaterialTheme.typography.displayMedium.copy(
-                brush = Brush.linearGradient(listOf(c.primary, c.secondary)),
-            ),
-        )
+        // wordmark com o gradiente assinatura da skin ativa (TextStyle.copy aceita
+        // `brush` OU `color` — nunca os dois juntos). Open não tem gradiente: texto chapado.
+        val brand = com.suxddev.axion.theme.LocalSkinSpec.current.traits.brandGradient
+        if (brand.isNotEmpty()) {
+            Text(
+                "Axion",
+                style = MaterialTheme.typography.displayMedium.copy(
+                    brush = Brush.linearGradient(brand),
+                ),
+            )
+        } else {
+            Text("Axion", style = MaterialTheme.typography.displayMedium)
+        }
         Text(
             "SUA IA · NO SEU APARELHO",
             style = MaterialTheme.typography.labelMedium.copy(letterSpacing = 3.sp),

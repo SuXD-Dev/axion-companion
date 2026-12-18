@@ -32,7 +32,7 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.zIndex
 import com.suxddev.axion.R
 import com.suxddev.axion.theme.GlassSurface
-import com.suxddev.axion.theme.LocalEraSpec
+import com.suxddev.axion.theme.LocalSkinSpec
 import com.suxddev.axion.theme.LocalHazeState
 import com.suxddev.axion.vm.AxionViewModel
 import com.suxddev.axion.vm.Auth
@@ -40,10 +40,21 @@ import dev.chrisbanes.haze.hazeSource
 
 enum class Screen { CHAT, HEALTH, SETTINGS }
 
-/** Fundo "shader vivo": gradiente + orbes — é o que o Liquid Glass borra de verdade. */
+/**
+ * Fundo: skin Axion = "shader vivo" (gradiente + orbes — é o que o Liquid Glass
+ * borra de verdade). Skins inspiradas em apps reais = fundo chapado, como eles.
+ */
 @Composable
 fun WallpaperBackground(modifier: Modifier = Modifier) {
     val c = MaterialTheme.colorScheme
+    val spec = LocalSkinSpec.current
+
+    if (!spec.traits.orbs) {
+        // Open/Crail/Spark: fundo chapado da skin (igual ChatGPT #212121 / Claude / Gemini)
+        Box(modifier.background(c.background))
+        return
+    }
+
     Box(
         modifier = modifier.background(
             Brush.linearGradient(
@@ -99,11 +110,11 @@ fun AppRoot(vm: AxionViewModel) {
             }
         }
 
-        // toast global de vidro (chrome — aqui vidro é permitido; some sozinho depois de 3.4s)
+        // toast global (vidro quando a skin pede; senão chapado) — some sozinho após 3.4s
         AnimatedVisibility(
             visible = vm.toast != null,
-            enter = fadeIn(LocalEraSpec.current.motion.enter()),
-            exit = fadeOut(LocalEraSpec.current.motion.exit()),
+            enter = fadeIn(LocalSkinSpec.current.motion.enter()),
+            exit = fadeOut(LocalSkinSpec.current.motion.exit()),
             modifier = Modifier
                 .align(Alignment.BottomCenter)
                 .imePadding() // sobe com o teclado aberto, nunca fica atrás do IME
@@ -129,16 +140,22 @@ fun AppRoot(vm: AxionViewModel) {
 @Composable
 fun Splash() {
     val c = MaterialTheme.colorScheme
+    val spec = LocalSkinSpec.current
     Column(
         Modifier.fillMaxSize(),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
     ) {
+        // wordmark com o gradiente assinatura da skin (Axion: azul→violeta)
+        val brand = spec.traits.brandGradient
         Text(
             "Axion",
-            style = MaterialTheme.typography.displayMedium.copy(
-                brush = Brush.linearGradient(listOf(c.primary, c.secondary)),
-            ),
+            style = if (brand.isNotEmpty()) {
+                MaterialTheme.typography.displayMedium.copy(brush = Brush.linearGradient(brand))
+            } else {
+                MaterialTheme.typography.displayMedium
+            },
+            color = if (brand.isEmpty()) c.onSurface else Color.Unspecified,
         )
         Text(
             "COLD EDITION",

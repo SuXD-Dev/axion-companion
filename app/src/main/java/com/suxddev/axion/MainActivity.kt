@@ -18,7 +18,7 @@ class MainActivity : ComponentActivity() {
         setContent {
             val s = vm.settings
             AxionTheme(
-                era = s.era,
+                skin = s.skin,
                 monet = s.monet,
                 glassEnabled = s.glass,
                 axionCores = s.axionCores,

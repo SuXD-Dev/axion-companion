@@ -14,7 +14,7 @@ import androidx.compose.ui.platform.LocalContext
 import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.rememberHazeState
 
-/** Monet: OFF = identidade fixa · SYSTEM = dynamic color do Android · AXION = /api/vision/palette. */
+/** Monet: OFF = paleta da skin · SYSTEM = dynamic color · AXION = /api/vision/palette. */
 enum class MonetMode(val id: String) {
     OFF("off"),
     SYSTEM("system"),
@@ -25,8 +25,8 @@ enum class MonetMode(val id: String) {
     }
 }
 
-val LocalEra = compositionLocalOf { EraPreset.EXPRESSIVE_2 }
-val LocalEraSpec = compositionLocalOf { eraSpec(EraPreset.EXPRESSIVE_2) }
+val LocalSkin = compositionLocalOf { Skin.AXION }
+val LocalSkinSpec = compositionLocalOf { skinSpec(Skin.AXION) }
 val LocalHazeState = compositionLocalOf { HazeState() }
 
 /** Toggle de vidro efetivo (config do usuário + limites do hardware). */
@@ -43,43 +43,34 @@ fun isLowRamDevice(context: Context): Boolean {
 }
 
 /**
- * Tema raiz do Axion Companion.
+ * Tema raiz do Axion Companion v2 — sistema de SKINS.
  *
- * Hierarquia de cor (quando dois pais brigam):
- *  · Monet recolore, NUNCA re-forma — shapes/motion vêm SEMPRE de [era];
- *  · SYSTEM e AXION têm a mesma precedência (o usuário escolheu uma das duas);
- *  · Liquid Glass é camada visual POR CIMA de tudo, sem mudar cor nem forma.
- *
- * Dark-first: light só existe no MATERIAL_YOU (light clássico), seguindo o sistema.
- * Todo o resto é dark sempre.
+ * Hierarquia (quando dois pais brigam):
+ *  · Monet recolore, NUNCA re-forma — shapes/tipografia/traits vêm SEMPRE da skin;
+ *  · Liquid Glass é camada POR CIMA, não muda cor nem forma;
+ *  · AXION é dark-first sempre; OPEN/CRAIL/SPARK seguem o dark do sistema.
  */
 @Composable
 fun AxionTheme(
-    era: EraPreset,
+    skin: Skin,
     monet: MonetMode,
     glassEnabled: Boolean,
     axionCores: List<String>,
     content: @Composable () -> Unit,
 ) {
     val context = LocalContext.current
-    val spec = remember(era) { eraSpec(era) }
+    val spec = remember(skin) { skinSpec(skin) }
     val hazeState = rememberHazeState()
 
-    val dark = when (era) {
-        EraPreset.MATERIAL_YOU -> isSystemInDarkTheme()
-        else -> true
-    }
-
-    val fixed = remember { axionFixedPalette() }
-    val vision = remember(axionCores) { paletteFromCores(axionCores) }
+    val dark = if (spec.traits.followsSystemDark) isSystemInDarkTheme() else true
 
     val scheme = when (monet) {
         MonetMode.SYSTEM -> if (dark) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
         MonetMode.AXION -> {
-            val p = vision ?: fixed
+            val p = paletteFromCores(axionCores) ?: axionFixedPalette()
             if (dark) p.dark else p.light
         }
-        MonetMode.OFF -> if (dark) fixed.dark else fixed.light
+        MonetMode.OFF -> if (dark) spec.dark else spec.light
     }
 
     val glassOk = glassEnabled && !isLowRamDevice(context)
@@ -90,8 +81,8 @@ fun AxionTheme(
         typography = spec.typography,
     ) {
         CompositionLocalProvider(
-            LocalEra provides era,
-            LocalEraSpec provides spec,
+            LocalSkin provides skin,
+            LocalSkinSpec provides spec,
             LocalHazeState provides hazeState,
             LocalGlassEnabled provides glassOk,
         ) {

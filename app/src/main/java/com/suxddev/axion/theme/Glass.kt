@@ -22,7 +22,7 @@ import dev.chrisbanes.haze.blur.hazeBlur
 /**
  * Liquid Glass hand-rolled sobre Haze (blur REAL de fundo).
  *
- * Regras do COLD EDITION, agora aplicadas DE VERDADE:
+ * Regras do COLD EDITION, aplicadas DE VERDADE:
  *  · vidro só em CHROME funcional (composer, toast) — conteúdo que se LÊ usa [solid] = true;
  *  · NUNCA vidro sobre vidro: [LocalGlassDepth] força fallback sólido no aninhamento;
  *  · sem opacity/filter em ancestral de superfície de vidro (animações de saída usam
@@ -69,9 +69,9 @@ fun GlassSurface(
         }
     } else {
         // sólido/flat: sem blur, fill quase opaco — onde o texto mora, o fundo é firme.
-        // Borda fina é TRAÇO DA ERA (subtleBorders — Refined); nas outras eras o tom da
-        // superfície separa sozinho e o contorno 1dp era só ruído visual em toda a UI.
-        val bordered = LocalEraSpec.current.traits.subtleBorders
+        // Borda fina é TRAÇO DA SKIN (bordered — Crail); nas outras o tom da superfície
+        // separa sozinho e o contorno 1dp era só ruído visual em toda a UI.
+        val bordered = LocalSkinSpec.current.traits.bordered
         Box(
             modifier = modifier
                 .clip(actualShape)

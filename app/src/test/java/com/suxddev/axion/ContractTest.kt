@@ -9,11 +9,13 @@ import com.suxddev.axion.api.Sess
 import com.suxddev.axion.data.AppSettings
 import com.suxddev.axion.data.GenPrefs
 import com.suxddev.axion.data.Persona
-import com.suxddev.axion.theme.EraPreset
 import com.suxddev.axion.theme.MonetMode
+import com.suxddev.axion.theme.Skin
+import com.suxddev.axion.theme.SkinBrandGradient
 import com.suxddev.axion.theme.axionFixedPalette
 import com.suxddev.axion.theme.paletteFromCores
 import com.suxddev.axion.theme.parseHex
+import com.suxddev.axion.theme.skinSpec
 import org.json.JSONArray
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
@@ -158,10 +160,14 @@ class ContractTest {
     // ---- enums e settings ----
 
     @Test
-    fun eraPresetDesconhecidoCaiNoExpressive2() {
-        assertEquals(EraPreset.EXPRESSIVE_2, EraPreset.fromId("não-existe"))
-        assertEquals(EraPreset.MIUIX, EraPreset.fromId("miuix"))
-        assertEquals(EraPreset.MATERIAL_2, EraPreset.fromId("material-2"))
+    fun skinDesconhecidaCaiNoAxion() {
+        assertEquals(Skin.AXION, Skin.fromId("não-existe"))
+        // ids de ERA antigos migram silenciosamente pro Axion (não crasha prefs velhas)
+        assertEquals(Skin.AXION, Skin.fromId("expressive-2"))
+        assertEquals(Skin.AXION, Skin.fromId("miuix"))
+        assertEquals(Skin.OPEN, Skin.fromId("open"))
+        assertEquals(Skin.CRAIL, Skin.fromId("crail"))
+        assertEquals(Skin.SPARK, Skin.fromId("spark"))
     }
 
     @Test
@@ -172,14 +178,58 @@ class ContractTest {
     }
 
     @Test
-    fun glassDefaultDaEraEOverride() {
-        // null = padrão da era: vidro só em miuix/expressive-2
-        assertTrue(AppSettings(glassOverride = null, era = EraPreset.EXPRESSIVE_2).glass)
-        assertTrue(AppSettings(glassOverride = null, era = EraPreset.MIUIX).glass)
-        assertFalse(AppSettings(glassOverride = null, era = EraPreset.MATERIAL_2).glass)
+    fun glassDefaultDaSkinEOverride() {
+        // null = padrão da skin: vidro só na Axion (apps reais são chapados)
+        assertTrue(AppSettings(glassOverride = null, skin = Skin.AXION).glass)
+        assertFalse(AppSettings(glassOverride = null, skin = Skin.OPEN).glass)
+        assertFalse(AppSettings(glassOverride = null, skin = Skin.CRAIL).glass)
+        assertFalse(AppSettings(glassOverride = null, skin = Skin.SPARK).glass)
         // override do usuário ganha sempre
-        assertTrue(AppSettings(glassOverride = true, era = EraPreset.MATERIAL_2).glass)
-        assertFalse(AppSettings(glassOverride = false, era = EraPreset.EXPRESSIVE_2).glass)
+        assertTrue(AppSettings(glassOverride = true, skin = Skin.OPEN).glass)
+        assertFalse(AppSettings(glassOverride = false, skin = Skin.AXION).glass)
+    }
+
+    // ---- skins (v2.0): cada skin é um design completo ----
+
+    @Test
+    fun skinsAssinaturaVisualCorreta() {
+        // Open: grafite 212121 + enviar branco MONO
+        val open = skinSpec(Skin.OPEN)
+        assertEquals(0xFF212121.toInt(), open.dark.background.toArgb())
+        assertEquals(0xFF10A37F.toInt(), open.dark.primary.toArgb())
+        assertEquals(com.suxddev.axion.theme.SendStyle.MONO, open.traits.sendStyle)
+
+        // Crail: marfim F0EEE6 no light + terracota D97757 + serif
+        val crail = skinSpec(Skin.CRAIL)
+        assertEquals(0xFFF0EEE6.toInt(), crail.light.background.toArgb())
+        assertEquals(0xFFD97757.toInt(), crail.dark.primary.toArgb())
+        assertTrue(crail.traits.assistantPlain)
+
+        // Spark: 131314 + gradiente azul→roxo→rosa
+        val spark = skinSpec(Skin.SPARK)
+        assertEquals(0xFF131314.toInt(), spark.dark.background.toArgb())
+        assertEquals(3, spark.traits.brandGradient.size)
+
+        // Axion: COLD original — orbes, vidro, dark-first
+        val axion = skinSpec(Skin.AXION)
+        assertTrue(axion.traits.orbs)
+        assertTrue(axion.traits.glassDefault)
+        assertFalse(axion.traits.followsSystemDark)
+    }
+
+    @Test
+    fun gradientesDeSkinSempreDefinidos() {
+        Skin.entries.forEach { skin ->
+            // Axion usa o mesmo par azul→violeta do site; Open é vazio (chapado)
+            val grad = SkinBrandGradient.getValue(skin)
+            when (skin) {
+                Skin.OPEN -> assertTrue(grad.isEmpty())
+                Skin.AXION -> assertEquals(2, grad.size)
+                else -> assertTrue(grad.isNotEmpty())
+            }
+            // o spec sempre carrega o MESMO gradiente do mapa (uma fonte da verdade)
+            assertEquals(grad, skinSpec(skin).traits.brandGradient)
+        }
     }
 
     // ---- erros ----

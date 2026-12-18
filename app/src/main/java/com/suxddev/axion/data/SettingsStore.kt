@@ -10,7 +10,7 @@ import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import com.suxddev.axion.theme.AXION_CORES_FIXAS
-import com.suxddev.axion.theme.EraPreset
+import com.suxddev.axion.theme.Skin
 import com.suxddev.axion.theme.MonetMode
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
@@ -36,7 +36,7 @@ data class Persona(
 
 data class AppSettings(
     val baseUrl: String = "http://192.168.1.234:3001",
-    val era: EraPreset = EraPreset.EXPRESSIVE_2,
+    val skin: Skin = Skin.AXION,
     val monet: MonetMode = MonetMode.OFF,
     /** null = segue o default da era (vidro padrão em miuix/expressive-2) */
     val glassOverride: Boolean? = null,
@@ -46,12 +46,10 @@ data class AppSettings(
     val gen: GenPrefs = GenPrefs(),
     val persona: Persona = Persona(),
 ) {
-    val glass: Boolean get() = glassOverride ?: eraSpecGlassDefault(era)
+    val glass: Boolean get() = glassOverride ?: skinGlassDefault(skin)
 
-    private fun eraSpecGlassDefault(era: EraPreset): Boolean = when (era) {
-        EraPreset.MIUIX, EraPreset.EXPRESSIVE_2 -> true
-        else -> false
-    }
+    /** vidro por padrão só na skin Axion (orbes + chrome de vidro); apps reais são chapados */
+    private fun skinGlassDefault(skin: Skin): Boolean = skin == Skin.AXION
 }
 
 private val Context.dataStore by preferencesDataStore(name = "axion_settings")
@@ -64,7 +62,7 @@ class SettingsStore(private val context: Context) {
 
     private object K {
         val BASE_URL = stringPreferencesKey("base_url")
-        val ERA = stringPreferencesKey("era")
+        val SKIN = stringPreferencesKey("skin")
         val MONET = stringPreferencesKey("monet")
         val GLASS = stringPreferencesKey("glass") // "true" | "false" | "" (default da era)
         val CORES = stringPreferencesKey("axion_cores") // CSV de 6 hex
@@ -89,7 +87,7 @@ class SettingsStore(private val context: Context) {
 
     private fun Preferences.toSettings() = AppSettings(
         baseUrl = this[K.BASE_URL] ?: "http://192.168.1.234:3001",
-        era = EraPreset.fromId(this[K.ERA]),
+        skin = Skin.fromId(this[K.SKIN]),
         monet = MonetMode.fromId(this[K.MONET]),
         glassOverride = when (this[K.GLASS]) {
             "true" -> true
@@ -117,7 +115,7 @@ class SettingsStore(private val context: Context) {
     )
 
     suspend fun setBaseUrl(url: String) = edit { it[K.BASE_URL] = url.trim().trimEnd('/') }
-    suspend fun setEra(era: EraPreset) = edit { it[K.ERA] = era.id }
+    suspend fun setSkin(skin: Skin) = edit { it[K.SKIN] = skin.id }
     suspend fun setMonet(mode: MonetMode) = edit { it[K.MONET] = mode.id }
     suspend fun setGlassOverride(value: Boolean?) = edit { it[K.GLASS] = value?.toString() ?: "" }
     suspend fun setAxionCores(cores: List<String>) = edit { it[K.CORES] = cores.joinToString(",") }

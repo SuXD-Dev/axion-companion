@@ -475,8 +475,8 @@ class AxionViewModel(app: Application) : AndroidViewModel(app) {
 
     // ---- prefs (mudanças locais → push no MESMO blob do site) ----
 
-    fun setEra(era: com.suxddev.axion.theme.EraPreset) {
-        viewModelScope.launch { store.setEra(era); cloud.push() }
+    fun setSkin(skin: com.suxddev.axion.theme.Skin) {
+        viewModelScope.launch { store.setSkin(skin); cloud.push() }
     }
 
     fun setMonet(m: com.suxddev.axion.theme.MonetMode) {

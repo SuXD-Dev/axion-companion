@@ -22,6 +22,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material3.Button
@@ -47,6 +48,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
@@ -55,11 +57,12 @@ import com.suxddev.axion.BuildConfig
 import com.suxddev.axion.R
 import com.suxddev.axion.data.GenPrefs
 import com.suxddev.axion.data.Persona
-import com.suxddev.axion.theme.EraPreset
 import com.suxddev.axion.theme.GlassSurface
 import com.suxddev.axion.theme.MonetMode
-import com.suxddev.axion.theme.eraSpec
+import com.suxddev.axion.theme.SendStyle
+import com.suxddev.axion.theme.Skin
 import com.suxddev.axion.theme.parseHex
+import com.suxddev.axion.theme.skinSpec
 import com.suxddev.axion.vm.AxionViewModel
 import java.io.ByteArrayOutputStream
 import kotlinx.coroutines.Dispatchers
@@ -128,80 +131,21 @@ fun SettingsScreen(vm: AxionViewModel, onBack: () -> Unit) {
                 .padding(horizontal = 14.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            // ---- conexão ----
+            // ---- SKIN — a nova dimensão principal ----
             item {
-                SettingsCard(title = "conexão") {
-                    var url by remember(s.baseUrl) { mutableStateOf(s.baseUrl) }
-                    OutlinedTextField(
-                        value = url,
-                        onValueChange = { url = it },
-                        label = { Text("endereço do axiond") },
-                        singleLine = true,
-                        modifier = Modifier.fillMaxWidth(),
-                    )
-                    OutlinedButton(
-                        onClick = {
-                            vm.setBaseUrl(url)
-                            vm.showToast("endereço salvo — conferindo o daemon…")
-                        },
-                        shape = MaterialTheme.shapes.extraLarge,
-                    ) { Text("salvar endereço") }
-                }
-            }
-
-            // ---- era (forma/movimento/tipografia/densidade) ----
-            item {
-                SettingsCard(title = "era do design", subtitle = "manda em FORMAS, MOVIMENTO e TIPOGRAFIA — nunca em cor") {
+                SettingsCard(
+                    title = "aparência — skin",
+                    subtitle = "cada skin é um design COMPLETO: paleta, formas, tipografia, bolhas e composer. " +
+                        "Escolha o visual inteiro de uma vez (Monet ainda pode recolorir por cima)",
+                ) {
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        EraPreset.entries.forEach { era ->
-                            val selected = s.era == era
-                            val spec = remember(era) { eraSpec(era) }
-                            GlassSurface(
-                                Modifier
-                                    .fillMaxWidth()
-                                    .clickable { vm.setEra(era) },
-                                shape = MaterialTheme.shapes.medium,
-                                solid = true,
-                                tint = if (selected) c.primaryContainer else c.surface,
-                            ) {
-                                Row(
-                                    Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                ) {
-                                    // preview da era: três caixas com os raios reais dela
-                                    Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                                        listOf(spec.shapes.small, spec.shapes.medium, spec.shapes.large).forEach { shape ->
-                                            Box(
-                                                Modifier
-                                                    .size(24.dp)
-                                                    .clip(shape)
-                                                    .background(
-                                                        if (selected) c.onPrimaryContainer.copy(alpha = 0.30f)
-                                                        else c.primary.copy(alpha = 0.22f),
-                                                    ),
-                                            )
-                                        }
-                                    }
-                                    Spacer(Modifier.width(14.dp))
-                                    Column(Modifier.weight(1f)) {
-                                        Text(
-                                            era.label,
-                                            style = MaterialTheme.typography.titleSmall,
-                                            color = if (selected) c.onPrimaryContainer else c.onSurface,
-                                        )
-                                        Text(
-                                            eraDescriptor(era),
-                                            style = MaterialTheme.typography.bodySmall,
-                                            color = if (selected) c.onPrimaryContainer.copy(alpha = 0.75f) else c.onSurfaceVariant,
-                                        )
-                                    }
-                                    Text(
-                                        era.years,
-                                        style = MaterialTheme.typography.labelSmall,
-                                        color = if (selected) c.onPrimaryContainer.copy(alpha = 0.75f) else c.onSurfaceVariant,
-                                    )
-                                }
-                            }
+                        Skin.entries.forEach { skin ->
+                            val selected = s.skin == skin
+                            SkinRow(
+                                skin = skin,
+                                selected = selected,
+                                onClick = { vm.setSkin(skin) },
+                            )
                         }
                     }
                 }
@@ -209,7 +153,7 @@ fun SettingsScreen(vm: AxionViewModel, onBack: () -> Unit) {
 
             // ---- monet (cor) ----
             item {
-                SettingsCard(title = "Monet — cores", subtitle = "recolore, NUNCA re-forma. Funciona em qualquer era") {
+                SettingsCard(title = "Monet — cores", subtitle = "recolore, NUNCA re-forma. Funciona em qualquer skin") {
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         MonetMode.entries.forEach { m ->
                             FilterChip(
@@ -218,7 +162,7 @@ fun SettingsScreen(vm: AxionViewModel, onBack: () -> Unit) {
                                 label = {
                                     Text(
                                         when (m) {
-                                            MonetMode.OFF -> "off · Axion"
+                                            MonetMode.OFF -> "off · skin"
                                             MonetMode.SYSTEM -> "system"
                                             MonetMode.AXION -> "axion · visão"
                                         },
@@ -230,7 +174,7 @@ fun SettingsScreen(vm: AxionViewModel, onBack: () -> Unit) {
                     }
                     Text(
                         when (s.monet) {
-                            MonetMode.OFF -> "paleta fixa COLD EDITION (dark-first)"
+                            MonetMode.OFF -> "paleta própria da skin (Open grafite, Crail marfim/terracota, Spark #131314, Axion COLD)"
                             MonetMode.SYSTEM -> "dynamic color do Android 12+ (cores do wallpaper do sistema)"
                             MonetMode.AXION -> "6 cores extraídas do wallpaper pela visão do axiond"
                         },
@@ -274,9 +218,13 @@ fun SettingsScreen(vm: AxionViewModel, onBack: () -> Unit) {
 
             // ---- liquid glass ----
             item {
-                SettingsCard(title = "Liquid Glass", subtitle = "blur real de fundo (Haze) no chrome — composer e toast. Leitura (bolhas, cards) é sempre sólida") {
+                SettingsCard(
+                    title = "Liquid Glass",
+                    subtitle = "blur real de fundo (Haze) no chrome — composer e toast. " +
+                        "Leitura (mensagens, cards) é sempre sólida. Padrão: só na skin Axion",
+                ) {
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        listOf(null to "padrão da era", true to "ligado", false to "desligado").forEach { (v, label) ->
+                        listOf(null to "padrão da skin", true to "ligado", false to "desligado").forEach { (v, label) ->
                             FilterChip(
                                 selected = s.glassOverride == v,
                                 onClick = { vm.setGlassOverride(v) },
@@ -358,6 +306,27 @@ fun SettingsScreen(vm: AxionViewModel, onBack: () -> Unit) {
                 }
             }
 
+            // ---- conexão ----
+            item {
+                SettingsCard(title = "conexão") {
+                    var url by remember(s.baseUrl) { mutableStateOf(s.baseUrl) }
+                    OutlinedTextField(
+                        value = url,
+                        onValueChange = { url = it },
+                        label = { Text("endereço do axiond") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    OutlinedButton(
+                        onClick = {
+                            vm.setBaseUrl(url)
+                            vm.showToast("endereço salvo — conferindo o daemon…")
+                        },
+                        shape = MaterialTheme.shapes.extraLarge,
+                    ) { Text("salvar endereço") }
+                }
+            }
+
             // ---- conta / sobre ----
             item {
                 SettingsCard(title = "conta") {
@@ -394,6 +363,98 @@ fun SettingsScreen(vm: AxionViewModel, onBack: () -> Unit) {
     }
 }
 
+/**
+ * Linha de skin com PREVIEW VISUAL: mini-mockup do chat (fundo da skin, bolha
+ * do usuário, botão de enviar no estilo da skin) + nome na tipografia da skin.
+ */
+@Composable
+private fun SkinRow(skin: Skin, selected: Boolean, onClick: () -> Unit) {
+    val spec = remember(skin) { skinSpec(skin) }
+    val c = MaterialTheme.colorScheme
+    val dark = spec.dark
+
+    GlassSurface(
+        Modifier
+            .fillMaxWidth()
+            .clickable(onClick = onClick),
+        shape = MaterialTheme.shapes.medium,
+        solid = true,
+        tint = if (selected) c.primaryContainer else c.surface,
+    ) {
+        Row(
+            Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            // mini-mockup: fundo escuro da skin + bolha do usuário + botão de enviar
+            Box(
+                Modifier
+                    .size(56.dp)
+                    .clip(RoundedCornerShape(14.dp))
+                    .background(dark.background),
+            ) {
+                // bolha do usuário (canto inferior direito, rabo puxado)
+                Box(
+                    Modifier
+                        .align(Alignment.BottomEnd)
+                        .padding(bottom = 8.dp, end = 6.dp)
+                        .size(width = 26.dp, height = 12.dp)
+                        .background(
+                            dark.primary,
+                            RoundedCornerShape(
+                                topStart = 6.dp,
+                                topEnd = 6.dp,
+                                bottomStart = 6.dp,
+                                bottomEnd = 2.dp,
+                            ),
+                        ),
+                )
+                // botão de enviar da skin (canto inferior esquerdo)
+                Box(
+                    Modifier
+                        .align(Alignment.BottomStart)
+                        .padding(bottom = 4.dp, start = 6.dp)
+                        .size(16.dp)
+                        .background(
+                            when (spec.traits.sendStyle) {
+                                SendStyle.MONO -> Brush.linearGradient(listOf(dark.onSurface, dark.onSurface))
+                                SendStyle.BRAND -> Brush.linearGradient(listOf(dark.primary, dark.primary))
+                                SendStyle.GRADIENT -> Brush.linearGradient(spec.traits.brandGradient)
+                            },
+                            CircleShape,
+                        ),
+                )
+                // swatch da superfície (composer) no topo
+                Box(
+                    Modifier
+                        .align(Alignment.TopStart)
+                        .padding(top = 6.dp, start = 6.dp)
+                        .size(width = 26.dp, height = 8.dp)
+                        .background(dark.surfaceContainerHigh, RoundedCornerShape(4.dp)),
+                )
+            }
+            Spacer(Modifier.width(14.dp))
+            Column(Modifier.weight(1f)) {
+                Text(
+                    skin.label,
+                    // tipografia DA PRÓPRIA skin — o nome já mostra a fonte (serif no Crail)
+                    style = spec.typography.titleMedium,
+                    color = if (selected) c.onPrimaryContainer else c.onSurface,
+                )
+                Text(
+                    skinDescriptor(skin),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = if (selected) c.onPrimaryContainer.copy(alpha = 0.75f) else c.onSurfaceVariant,
+                )
+            }
+            Text(
+                "↺ ${skin.inspiradoEm}",
+                style = MaterialTheme.typography.labelSmall,
+                color = if (selected) c.onPrimaryContainer.copy(alpha = 0.75f) else c.onSurfaceVariant,
+            )
+        }
+    }
+}
+
 @Composable
 private fun SettingsCard(
     title: String,
@@ -423,11 +484,9 @@ private fun GenSwitch(label: String, checked: Boolean, onChange: (Boolean) -> Un
     }
 }
 
-private fun eraDescriptor(era: EraPreset): String = when (era) {
-    EraPreset.MATERIAL_2 -> "cantos 4–8dp · sombras · FAB retangular · transições secas"
-    EraPreset.MATERIAL_YOU -> "cantos 16–28dp · superfícies tonais · light clássico opcional"
-    EraPreset.MATERIAL_REFINED -> "M3 denso · bordas sutis · motion contido"
-    EraPreset.EXPRESSIVE_1 -> "cantos grandes · springs com física · tipografia expressiva"
-    EraPreset.EXPRESSIVE_2 -> "shape morphing · FAB que expande em menu · springs elásticos"
-    EraPreset.MIUIX -> "cards bem arredondados · gradientes saturados · glow sutil"
+private fun skinDescriptor(skin: Skin): String = when (skin) {
+    Skin.OPEN -> "grafite escuro · enviar branco · resposta solta — dark segue o sistema"
+    Skin.CRAIL -> "marfim quente + terracota · respostas em serif — dark segue o sistema"
+    Skin.SPARK -> "preto azulado · gradiente ✦ no enviar · springs — dark segue o sistema"
+    Skin.AXION -> "azul/violeta sobre #0a0d14 · orbes + vidro · dark-first sempre"
 }
