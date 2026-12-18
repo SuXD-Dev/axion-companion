@@ -1,114 +1,86 @@
-# AxionApp v2.0 — O mais novo app Android da [AxionAI](https://github.com/SuXD-Dev/Axion)
+<div align="center">
 
-**Cliente Android nativo do axiond** — sua IA pessoal rodando no seu próprio celular
-(Samsung Galaxy A57 5G via Termux), sem nuvem de terceiros. (depende se vc usar API Keys)
+# Axion Companion
 
-Kotlin 2.5 · Jetpack Compose · Material 3 · Liquid Glass dark-first · minSdk 31 (Android 12) · targetSdk 36
+**Cliente Android nativo do axiond — sua IA pessoal rodando no seu próprio celular.**
 
-> O app é **cliente puro**: não modifica o `axiond` nem o site. Tudo que ele faz usa a API
-> pública do servidor, no mesmo origin/porta do site (padrão `http://192.168.1.234:3001`).
+Kotlin · Jetpack Compose · Material 3 · minSdk 31 (Android 12) · targetSdk 36
 
-## O que tem na V2.0
+[![Android CI](https://github.com/SuXD-Dev/axion-companion/actions/workflows/android.yml/badge.svg)](https://github.com/SuXD-Dev/axion-companion/actions/workflows/android.yml)
+[![Release](https://img.shields.io/badge/release-v2.0.0-blue)](https://github.com/SuXD-Dev/axion-companion/releases)
+[![Licença das fontes](https://img.shields.io/badge/fontes-OFL-orange)](app/src/main/res/font)
 
-- **4 skins completas** — aparência inteira selecionável nos ajustes, cada uma com paleta,
-  formas, tipografia, estilo de bolha e composer próprios:
-  - **Open** (inspirada no ChatGPT): grafite `#212121`, verde `#10A37F`, botão de enviar
-    branco com seta pra cima, resposta em texto solto;
-  - **Crail** (inspirada no Claude): marfim `#F0EEE6` + terracota `#D97757`, respostas em
-    **serif** (PT Serif, no espírito de Tiempos), bordas finas;
-  - **Spark** (inspirada no Gemini): `#131314`, gradiente azul→roxo→rosa no enviar com ✦,
-    springs elásticos;
-  - **Axion** (COLD EDITION original): azul/violeta sobre `#0a0d14`, orbes, Liquid Glass,
-    dark-first sempre.
-- **Chat refeito na anatomia dos apps reais**: bolha do usuário pelo conteúdo (canto
-  rabo), resposta do assistente SEM bolha, raciocínio recolhível, botão copiar real,
-  fontes clicáveis, erro inline com X, empty state com sugestões, drawer com CTA
-  "nova conversa".
-- Migração silenciosa: prefs de "era" antigas caem na skin Axion — nada quebra.
+</div>
 
-## O que vem da V1.0
+---
 
-- **Chat com streaming** — `POST /api/chat` (SSE): tokens em tempo real, `reasoning`
-  à parte da resposta, AxionAI `erase` (a IA apaga e reescreve), fontes, uso de tokens.
-- **Chips de modo** no composer: chat / work / lol (work vai como `code`, como no site).
-- **NoThinking separado** — botão próprio com pop-up de aviso; manda `think:false` real.
-- **Painel de saúde** — `/api/health`: versão, modelo, threads, OS, provedores, busy.
-- **Widget Glance na home** — status do daemon, cache do último health + botão ↻.
-- **Toggle do daemon** — `COLD.sh --run` / `--stop` via PTY real (`/api/term/*`), com log.
-- **Sync de prefs** — `GET/PUT /api/prefs`, mesmo blob do site (merge, sem apagar nada).
-- **Paleta por visão** — `POST /api/vision/palette`: o app manda o wallpaper e recebe
-  6 cores que viram o tema.
+O Axion é sua IA pessoal que roda **no seu aparelho**: o daemon [`axiond`](https://github.com/SuXD-Dev/Axion) (C++17 + llama.cpp) sobe no Termux e o Companion conversa com ele pela API local — streaming token a token, sem nuvem de terceiros (a menos que você mesmo configure chaves de provedores no daemon). Este app é **cliente puro**: não modifica o daemon nem o site, consome a mesma API pública que o site Next.js consome.
 
-## Sistema de tema (3 dimensões independentes)
+## Destaques
 
-| Dimensão | O que manda | Opções |
-| --- | --- | --- |
-| **Skin** | TUDO visual: paleta, formas, tipografia, bolhas, composer, fundo | Open · Crail · Spark · Axion |
-| **Monet** | cores (recolore, **nunca re-forma**) | `off` (paleta da skin) · `system` (dynamic color Android 12+) · `axion` (visão) |
-| **Liquid Glass** | camada de vidro por cima de tudo | padrão da skin · ligado · desligado |
-
-Regras fixas: Axion é dark-first sempre; Open/Crail/Spark seguem o dark do sistema ·
-movimento 120–300 ms com ease-out/ease-in e springs onde a skin pede · blur real via
-Haze com fallback "flat" em hardware fraco · vidro só em chrome funcional, nunca
-vidro sobre vidro · as skins são inspiradas nos apps reais de IA (ChatGPT, Claude,
-Gemini) com paletas/formas próprias, levemente modificadas.
-
-## Build (GitHub Actions — recomendado)
-
-O projeto compila inteiro no CI, sem precisar de SDK/JDK na sua máquina:
-
-1. Crie um repositório no GitHub e suba este projeto na branch `main`.
-2. O workflow `.github/workflows/android.yml` roda sozinho no push
-   (ou manualmente em *Actions → Android CI → Run workflow*). Ele monta o APK
-   **e** roda a suite JVM de testes do contrato (`testDebugUnitTest`).
-3. Baixe o APK em *Actions → <run> → Artifacts → `axion-companion-debug`*.
-4. Instale no aparelho (permite instalar apps de fontes desconhecidas).
-
-Build local opcional: JDK 17 + Android SDK 36, depois `./gradlew assembleDebug`.
-
-## Configuração no primeiro uso
-
-1. No Termux, suba o daemon: `bash COLD.sh --run` (porta padrão **3001**).
-2. Crie seu acesso (uma vez só): `bash COLD.sh --add-user seu-nome`.
-3. No app, na tela de login:
-   - **Endereço**: `http://<ip-do-celular>:3001` (ex.: `http://192.168.1.234:3001`);
-   - **Usuário e senha** do passo 2.
-4. O token de 30 dias fica criptografado (AES/GCM no AndroidKeyStore) e nunca é logado.
-
-Se o axiond estiver parado, o app **abre mesmo assim** e mostra o estado offline —
-o painel de saúde (ⓘ) ajuda a diagnosticar. HTTP cleartext é permitido por ser LAN;
-não aponte o app para um host público em HTTP.
-
-## Widget
-
-Adicione o widget **"Axion · saúde do daemon"** na home. Ele mostra o último health
-conhecido (o app atualiza o cache a cada 12 s quando aberto) e tem botão ↻ para
-buscar na hora. Atualização periódica em background fica para a próxima versão
-(ver `CONTEXT.md`).
-
-## Prints das 4 skins
-
-Pendente: capturar no aparelho após o primeiro build do CI (ver checklist em `CONTEXT.md`).
-Cada skin troca paleta/formas/tipografia/bolhas/composer de forma visível; o Monet só recolore.
+- **💬 Chat com streaming real** — `POST /api/chat` via SSE: tokens em tempo real, `reasoning` (raciocínio) em linha recolhível separada, evento `erase` do AxionAI (a IA apaga e reescreve), fontes da busca web clicáveis, uso de tokens por resposta.
+- **🎨 4 skins completas (v2.0)** — cada uma é um design inteiro: paleta dark+light, formas, tipografia, estilo de bolha, composer e botão de enviar próprios, inspiradas nos apps reais de IA:
+  - **Open** (ChatGPT): grafite `#212121`, verde `#10A37F`, enviar branco com ↑, resposta em texto solto;
+  - **Crail** (Claude): marfim `#F0EEE6` + terracota `#D97757`, respostas em **serif** (PT Serif, no espírito de Tiemos);
+  - **Spark** (Gemini): `#131314` chapado, enviar com gradiente azul→roxo→rosa e ✦, springs elásticos;
+  - **Axion** (COLD EDITION): azul/violeta sobre `#0a0d14`, orbes no fundo, Liquid Glass, dark-first sempre.
+- **🎨 Monet por cima** — recolore qualquer skin (`off` · dynamic color `system` · paleta `axion` extraída do wallpaper pela visão do daemon), **nunca** re-forma.
+- **🫧 Liquid Glass** — blur real de fundo (Haze) no chrome funcional; fallback flat automático em hardware fraco; nunca vidro sobre vidro.
+- **🩺 Painel de saúde + widget** — `/api/health` (versão, modelo, threads, ctx, OS, provedores, busy), widget Glance na home com cache honesto (cache velho ≠ online) e botão ↻.
+- **⏻ Controle do daemon** — sobe/para o `axiond` (`COLD.sh --run/--stop`) pelo terminal PTY real do servidor, com log ao vivo.
+- **🔄 Sync entre dispositivos** — `GET/PUT /api/prefs` no mesmo blob do site, com merge (nunca apaga prefs do site) e last-write-wins por timestamp.
+- **🔐 Token no cofre** — sessão de 30 dias criptografada com AES/GCM no AndroidKeyStore; nunca logado, nunca em backup.
+- **🧪 18 testes JVM** do contrato com o daemon (health, sessões, paleta por visão, parseHex, enums, glass por era) rodam no CI junto com o build.
 
 ## Estrutura
 
 ```
 app/src/main/java/com/suxddev/axion/
-  MainActivity.kt          # tema + root
-  api/                     # AxionApi (Bearer + SSE), modelos do contrato real
+  MainActivity.kt          # host: tema + AppRoot
+  api/                     # AxionApi (Bearer + SSE) e modelos do contrato real
+  vm/                      # AxionViewModel — estado único do app
   data/                    # DataStore, TokenVault (Keystore), CloudSync (merge /api/prefs)
   theme/                   # skins (Open/Crail/Spark/Axion), Monet, paletas, Liquid Glass
   ui/                      # login, chat, saúde, ajustes + componentes
-  daemon/                  # toggle do axiond via PTY
+  daemon/                  # toggle do axiond via PTY real
   widget/                  # widget Glance de saúde
 ```
 
+Documentação profunda (arquitetura, contrato com o daemon, regras do sistema visual, bugs conhecidos e roadmap) em **[CLAUDE.md](CLAUDE.md)** e [docs/CONTEXT.md](docs/CONTEXT.md).
+
+## Build
+
+**GitHub Actions (recomendado)** — o workflow [Android CI](.github/workflows/android.yml) roda em todo push: instala o platform android-37.2, monta o APK debug e sobe como artifact `axion-companion-debug`, e ainda roda `testDebugUnitTest`. Também é possível disparar manualmente em *Actions → Android CI → Run workflow*.
+
+**Local** — JDK 17 + Android SDK 36:
+
+```bash
+./gradlew assembleDebug          # APK
+./gradlew testDebugUnitTest      # suite do contrato (18 testes)
+```
+
+## Configuração no primeiro uso
+
+1. No Termux, suba o daemon: `bash COLD.sh --run` (porta padrão **3001**).
+2. Crie seu acesso (uma vez): `bash COLD.sh --add-user seu-nome`.
+3. No app, na tela de login:
+   - **Endereço**: `http://<ip-do-celular>:3001` (ex.: `http://192.168.1.234:3001`);
+   - **Usuário e senha** do passo 2.
+
+O token de 30 dias fica no cofre (AES/GCM + AndroidKeyStore). Se o axiond estiver parado, o app **abre mesmo assim** e mostra o estado offline — o painel ⓘ ajuda a diagnosticar e dá o botão de subir o daemon. HTTP cleartext é permitido por ser LAN (ver `network_security_config.xml`); não aponte o app para um host público em HTTP.
+
+## Requisitos
+
+| | |
+| --- | --- |
+| Android | 12+ (minSdk 31) |
+| Servidor | [axiond](https://github.com/SuXD-Dev/Axion) V1.0+ rodando no Termux na mesma rede |
+| Dark mode | Open/Crail/Spark seguem o sistema; Axion é dark-first sempre |
+
 ## Créditos
 
-- Servidor: **axiond** (C++17 + llama.cpp), projeto Axion V1.0
-- [Haze](https://github.com/chrisbanes/haze) (Apache 2.0) — blur real
-- Glance / Jetpack Compose (Apache 2.0) · OkHttp + okhttp-sse (Apache 2.0)
-- Fontes OFL: Space Grotesk, Inter, Manrope (embutidas em `res/font`, nada de CDN)
+- Servidor: **axiond** (C++17 + llama.cpp) — projeto [Axion](https://github.com/SuXD-Dev/Axion)
+- [Haze](https://github.com/chrisbanes/haze) (Apache 2.0) — blur real · Glance / Compose / OkHttp + okhttp-sse (Apache 2.0)
+- Fontes OFL embutidas em `res/font` (nada de CDN): Space Grotesk, Inter, Manrope, PT Serif
 
 **Axion · SuXD-Dev · [suxd@sm-a576b]**
