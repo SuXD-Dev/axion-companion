@@ -68,6 +68,7 @@ object AnsiStreamParser {
                             val st = s.indexOf("\u001B\\", i)
                             val stop = listOf(bel, st).filter { it >= 0 }.minOrNull()
                             if (stop == null) break
+                            push(s.substring(0, i))
                             s.delete(0, stop + 1)
                             i = 0
                             continue
@@ -78,12 +79,14 @@ object AnsiStreamParser {
                             if (j >= s.length) break                 // CSI cortado: espera
                             val finalByte = s[j]
                             val seq = s.substring(i + 2, j)
+                            push(s.substring(0, i))   // texto ANTES do escape vira span primeiro
                             s.delete(0, j + 1)
                             if (finalByte == 'm') applySgr(seq)
                             i = 0
                             continue
                         }
                         else -> {                                      // ESC solto: descarta o par
+                            push(s.substring(0, i))
                             s.delete(0, i + 2)
                             i = 0
                             continue
