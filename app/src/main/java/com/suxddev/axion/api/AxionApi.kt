@@ -33,14 +33,20 @@ class AxionApi(
 ) {
     private val json = "application/json; charset=utf-8".toMediaType()
 
-    // Pool ZERADO: o axiond antigo (<0.10.5) respondia "Connection: keep-alive" e
+    // Pool SEM IDLE: o axiond antigo (<0.10.5) respondia "Connection: keep-alive" e
     // fechava o socket logo depois — o okhttp guardava a conexão morta no pool e o
     // request seguinte (health, chat) estourava "unexpected end of stream".
     // Sem pool, cada request abre TCP fresco (handshake em LAN é sub-ms — de graça).
     // Com axiond ≥0.10.5 o header agora é "Connection: close" honesto; aqui fica a
     // cinta e o suspensor: funciona com daemon velho e novo.
+    //
+    // ⚠ maxIdleConnections = 0, mas keepAliveDuration PRECISA ser > 0: o OkHttp 5
+    // tem require(keepAliveDuration > 0) no RealConnectionPool. Com 0ns ele lança
+    // IllegalArgumentException NO CONSTRUTOR do AxionApi → AxionViewModel não é
+    // criado → crash NA ABERTURA (v2.1.1, nunca mais: 1ns aqui é só para satisfazer
+    // o require — com maxIdle=0 nenhuma conexão sobra viva pra ele importar).
     private val client = OkHttpClient.Builder()
-        .connectionPool(ConnectionPool(0, 0, TimeUnit.NANOSECONDS))
+        .connectionPool(ConnectionPool(0, 1, TimeUnit.NANOSECONDS))
         .connectTimeout(10, TimeUnit.SECONDS)
         .readTimeout(30, TimeUnit.SECONDS)
         .writeTimeout(30, TimeUnit.SECONDS)

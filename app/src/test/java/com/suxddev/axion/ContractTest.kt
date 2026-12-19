@@ -2,6 +2,7 @@ package com.suxddev.axion
 
 import androidx.compose.ui.graphics.toArgb
 import com.suxddev.axion.api.ApiException
+import com.suxddev.axion.api.AxionApi
 import com.suxddev.axion.api.Health
 import com.suxddev.axion.api.PaletteResult
 import com.suxddev.axion.api.SessionRow
@@ -27,6 +28,7 @@ import org.json.JSONArray
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -401,5 +403,26 @@ class ContractTest {
         assertEquals(0.7f, g2.temp, 1e-6f)
         val p = Persona(axName = "ax", youName = "you", instructions = "i")
         assertEquals("ax", p.axName)
+    }
+
+    // ---- regressão v2.1.2: o construtor do AxionApi não pode explodir ----
+
+    /**
+     * O v2.1.1 crashava NA ABERTURA: AxionApi construía ConnectionPool(0, 0ns) e
+     * o OkHttp 5 exige keepAliveDuration > 0 (IllegalArgumentException) → o
+     * AxionViewModel morria no init → nem dava tempo de desenhar a primeira tela.
+     * Este teste monta o AxionApi exatamente como o ViewModel faz: se QUALQUER
+     * inicializador do construtor explodir de novo, o CI pega ANTES do APK
+     * chegar no celular. (OkHttp 5.5.1 verificado empiricamente: (0,0) lança,
+     * (0,1ns) passa.)
+     */
+    @Test
+    fun apiConstruiComoOViewModelNaoExplode() {
+        val api = AxionApi(
+            tokenProvider = { "" },
+            baseUrl = "http://127.0.0.1:1",
+        )
+        assertNotNull(api)
+        assertNotNull(api.toString())  // sanity: objeto de pé
     }
 }

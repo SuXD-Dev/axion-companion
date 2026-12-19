@@ -19,10 +19,12 @@ class AxionApp : Application() {
         val systemHandler = Thread.getDefaultUncaughtExceptionHandler()
         Thread.setDefaultUncaughtExceptionHandler { t, e ->
             try {
+                // Versão vem do BuildConfig — nunca mais hardcode que envelhece
+                // e confunde o diagnóstico (o log do v2.1.1 já me ensinou).
                 File(filesDir, "last_crash.txt").writeText(
                     "time=${System.currentTimeMillis()}\n" +
                         "thread=${t.name}\n" +
-                        "app=2.1.1 (versionCode 8)\n\n" +
+                        "app=${BuildConfig.VERSION_NAME} (versionCode ${BuildConfig.VERSION_CODE})\n\n" +
                         Log.getStackTraceString(e),
                 )
             } catch (_: Exception) {

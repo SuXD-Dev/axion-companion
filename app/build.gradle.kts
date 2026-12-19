@@ -18,13 +18,13 @@ android {
         targetSdk = 36
 
         // Versão única do app: SÓ aqui. README e CONTEXT referenciam este valor.
-        // v2.1.1 — CRASH FIX: widget de saúde em RemoteViews clássico (o Glance 1.2
-        // compõe com o Compose 1.13 do app e quebrava EM RUNTIME na hora que o OneUI
-        // re-renderiza o widget = crash na abertura), crashlogger local (files/
-        // last_crash.txt) e assinatura ESTÁVEL (keystore comitado: instalar o update
-        // por cima do app anterior SEMPRE funciona — nunca mais exige desinstalar).
-        versionCode = 8
-        versionName = "2.1.1"
+        // v2.1.2 — CRASH FIX: ConnectionPool(0, 0ns) viola o require do OkHttp 5
+        // (keepAliveDuration > 0) e explodia no construtor do AxionApi → VM morta
+        // → app não abria. Pool(0, 1ns) = mesma intenção, sem o require.
+        // v2.1.1 — widget clássico RemoteViews (Glance quebrava em runtime no
+        // OneUI), crashlogger files/last_crash.txt, assinatura estável.
+        versionCode = 9
+        versionName = "2.1.2"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
