@@ -5,6 +5,7 @@ import com.suxddev.axion.data.Persona
 import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import okhttp3.ConnectionPool
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Request
@@ -32,7 +33,14 @@ class AxionApi(
 ) {
     private val json = "application/json; charset=utf-8".toMediaType()
 
+    // Pool ZERADO: o axiond antigo (<0.10.5) respondia "Connection: keep-alive" e
+    // fechava o socket logo depois — o okhttp guardava a conexão morta no pool e o
+    // request seguinte (health, chat) estourava "unexpected end of stream".
+    // Sem pool, cada request abre TCP fresco (handshake em LAN é sub-ms — de graça).
+    // Com axiond ≥0.10.5 o header agora é "Connection: close" honesto; aqui fica a
+    // cinta e o suspensor: funciona com daemon velho e novo.
     private val client = OkHttpClient.Builder()
+        .connectionPool(ConnectionPool(0, 0, TimeUnit.NANOSECONDS))
         .connectTimeout(10, TimeUnit.SECONDS)
         .readTimeout(30, TimeUnit.SECONDS)
         .writeTimeout(30, TimeUnit.SECONDS)

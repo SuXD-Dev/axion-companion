@@ -18,8 +18,8 @@ android {
         targetSdk = 36
 
         // Versão única do app: SÓ aqui. README e CONTEXT referenciam este valor.
-        versionCode = 5
-        versionName = "2.0.1"
+        versionCode = 6
+        versionName = "2.0.2"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
