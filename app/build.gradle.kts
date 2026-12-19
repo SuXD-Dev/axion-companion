@@ -18,18 +18,36 @@ android {
         targetSdk = 36
 
         // Versão única do app: SÓ aqui. README e CONTEXT referenciam este valor.
-        // v2.1.0 "EXPRESSIVE" — 8 skins (Z.ai, ZCode, Kimi, Qwen), Live Blur OneUI,
-        // Terminal, Modo Code (Codex/Claude/Qwen designs), MCPs/Skills/Plugins,
-        // ícone novo, animações springs, auto-resume do stream.
-        versionCode = 7
-        versionName = "2.1.0"
+        // v2.1.1 — CRASH FIX: widget de saúde em RemoteViews clássico (o Glance 1.2
+        // compõe com o Compose 1.13 do app e quebrava EM RUNTIME na hora que o OneUI
+        // re-renderiza o widget = crash na abertura), crashlogger local (files/
+        // last_crash.txt) e assinatura ESTÁVEL (keystore comitado: instalar o update
+        // por cima do app anterior SEMPRE funciona — nunca mais exige desinstalar).
+        versionCode = 8
+        versionName = "2.1.1"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
+    // Assinatura ESTÁVEL: o keystore mora no repo (app pessoal, fora da Play Store).
+    // debug e release assinam com a MESMA chave — atualizar nunca perde token,
+    // skins, configs ou widget.
+    signingConfigs {
+        create("cold") {
+            storeFile = rootProject.file("keystores/axionapp.keystore")
+            storePassword = "cold-edition"
+            keyAlias = "axionapp"
+            keyPassword = "cold-edition"
+        }
+    }
+
     buildTypes {
+        debug {
+            signingConfig = signingConfigs.getByName("cold")
+        }
         release {
             isMinifyEnabled = false
+            signingConfig = signingConfigs.getByName("cold")
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"
@@ -75,10 +93,7 @@ dependencies {
     implementation(libs.haze)
     implementation(libs.haze.blur)
 
-    implementation(libs.androidx.glance.appwidget)
-    implementation(libs.androidx.glance.material3)
-
-    // Testes JVM do contrato (testDebugUnitTest roda no CI junto do assembleDebug).
+    // Testes JVM do contrato (testDebugUnitTest roda no CI junto dos builds).
     // org.json real no classpath de teste — o android.jar só tem stubs "not mocked".
     testImplementation("junit:junit:4.13.2")
     testImplementation("org.json:json:20240303")

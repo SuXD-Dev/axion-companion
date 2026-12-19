@@ -17,9 +17,9 @@ Regras de projeto (invioláveis):
 
 - Kotlin 2.x, Jetpack Compose + Material 3, arquitetura MVVM de um único `AndroidViewModel`.
 - minSdk 31 (Android 12 — dynamic color precisa), targetSdk 36, JDK 17, Gradle version catalog (`gradle/libs.versions.toml`).
-- OkHttp + okhttp-sse (HTTP e SSE), DataStore Preferences (config local), Glance (widget), Haze (blur real do Liquid Glass).
-- ~4.500 linhas de Kotlin em 21 arquivos; 18 testes JVM (`ContractTest.kt`) rodam no CI junto com `assembleDebug`.
-- versionCode 4 / versionName 2.0.0.
+- OkHttp + okhttp-sse (HTTP e SSE), DataStore Preferences (config local), widget clássico em RemoteViews (zero Compose no launcher), Haze (blur real do Liquid Glass) e crashlogger (`AxionApp` → `files/last_crash.txt`).
+- 30 testes JVM do contrato (`ContractTest.kt`) rodam no CI junto com os builds (debug + release).
+- versionCode 8 / versionName 2.1.1.
 
 ## 3. Visão geral do fluxo
 
@@ -129,14 +129,14 @@ Chats chat/work/lol (work = `"code"` no contrato). **NoThinking é modo separado
 ### `daemon/DaemonController.kt` (96)
 Abre PTY (`/api/term/new`), escuta o stream (`/api/term/stream`), no evento `hello` envia `cd ~/Axion && bash COLD.sh --run|--stop`, log com strip de ANSI. **A queda da conexão após --stop é o resultado esperado** (o stop derruba o próprio servidor que segura o stream) — tratada como tal na UI.
 
-### `widget/AxionHealthWidget.kt` (172)
-Glance. Lê `last_health` do DataStore. **Status honesto**: cache sem refresh há 2min+ = "há HH:mm", não "online"; ↻ falhou = grava marca `offline` em vez de exibir falso positivo. Sem token na tela — só status. `RefreshHealthAction` faz o fetch e atualiza o widget.
+### `widget/AxionHealthWidget.kt` — RemoteViews clássico (zero Compose no launcher)
+`AppWidgetProvider` + `RemoteViews`. **Por quê não Glance**: o Glance compõe o widget com o runtime do Compose do app — com o BOM 2026.12 (Compose 1.13) a combinação Glance 1.2 × Compose 1.13 quebra EM RUNTIME, e o OneUI re-renderiza o widget quando o app abre/atualiza: o processo morre junto (o crash "app não abre" da v2.1.0). Lê `last_health` do DataStore. **Status honesto**: cache sem refresh há 2min+ = "há HH:mm", não "online"; ↻ falhou = grava marca `offline` em vez de exibir falso positivo. Sem token na tela — só status. O ↻ é broadcast explícito ao próprio receiver; o toque no widget abre o app.
 
 ### `app/src/test/.../ContractTest.kt` (256)
 18 testes JVM do contrato com o axiond: parse de health/sessões/paleta, `parseHex`, enums com fallback (ids de era antigos → Axion), traits de glass por skin, gradiente por skin. Roda no CI (`testDebugUnitTest`) — quebra se o contrato mudar.
 
 ### Config de build
-`app/build.gradle.kts`: compose BOM, okio/okhttp-sse, haze, glance, datastore; `versionName "2.0.0"`, `versionCode 4`. `.github/workflows/android.yml`: push/PR/dispatch → JDK 17 Temurin → `platforms;android-37.2` via sdkmanager → `assembleDebug` + upload do APK (artifact `axion-companion-debug`, 14 dias).
+`app/build.gradle.kts`: compose BOM, okio/okhttp-sse, haze, datastore; **assinatura estável** (`keystores/axionapp.keystore` comitado — debug e release assinam igual, instalar por cima nunca exige desinstalar); `versionName "2.1.1"`, `versionCode 8`. `.github/workflows/android.yml`: push/PR/dispatch → JDK 17 Temurin → `platforms;android-37.2` via sdkmanager → `assembleDebug` + `assembleRelease` + `testDebugUnitTest` → artifact `axion-companion-v<versão>` com os dois APKs (14 dias).
 
 ## 5. Contrato SSE do `/api/chat` (como o app trata)
 

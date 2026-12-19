@@ -1,4 +1,4 @@
-# CONTEXT — AxionApp v2.1.0
+# CONTEXT — AxionApp v2.1.1
 
 > Para qualquer IA/pessoa que continue este trabalho. Registra decisões, o que NÃO foi
 > verificado e pendências. Versão do app mora em UM lugar: `app/build.gradle.kts` (`versionName`).
@@ -18,6 +18,16 @@
 > Referências de design extraídas dos apps reais (ChatGPT `#212121`/`#10A37F`, Claude
 > `#F0EEE6`/`#D97757` + respostas serif, Gemini `#131314` + gradiente no enviar), levemente
 > modificadas. Clones RE no GitHub foram pesquisados e descartados (0–2★, mortos).
+>
+> **v2.1.1 — CRASH FIX (o app não abria)**: causa real = **Glance 1.2.0 × Compose 1.13.1**
+> (BOM 2026.12): o Glance compõe o widget com o runtime do Compose do app e a
+> combinação quebra em runtime; o OneUI re-renderiza o widget na hora que o app
+> abre/atualiza → o processo morre junto. Widget reescrito em **RemoteViews
+> clássico** (`AppWidgetProvider`, zero Compose no launcher), Glance removido do
+> build (e o WorkManager/Room que vieram de carona), **crashlogger** (`AxionApp`
+> → `files/last_crash.txt`) e **assinatura estável** (`keystores/axionapp.keystore`
+> comitado; debug e release assinam igual — update nunca mais exige desinstalar).
+> CI monta debug + release, artifact com os dois APKs.
 
 ## 1. O que este app é
 
@@ -69,7 +79,7 @@ O servidor e o site NÃO foram tocados. Todo o contrato abaixo foi lido no fonte
 9. **org.json em vez de kotlinx-serialization**: o contrato é dinâmico (blob de prefs,
    eventos SSE variados) e o parse manual espelha o site. Menos uma dependência/plugin.
 10. **Pins de build** (checados em 2026-12-09): AGP 9.5.3 · Gradle 9.9.3 · Kotlin 2.5.0 ·
-    Compose BOM 2026.12.00 · Glance 1.2.0 · OkHttp 5.5.1 · Haze 2.2.0 · DataStore 1.3.0 ·
+    Compose BOM 2026.12.00 · OkHttp 5.5.1 · Haze 2.2.0 · DataStore 1.3.0 ·
     core-ktx 1.19.1 · activity-compose 1.13.0 · lifecycle 2.11.1 · coroutines 1.10.2.
     **AGP 9 usa built-in Kotlin** (sem plugin `kotlin-android`; o `plugin.compose` alinha o KGP).
     **compileSdk 37.2** porque Compose 1.13/material3 1.5/Haze 2.2 exigem android-37.1+;
@@ -129,7 +139,7 @@ O servidor e o site NÃO foram tocados. Todo o contrato abaixo foi lido no fonte
 1. **Eventos de terminal interativo no chat** (`cmd`, `approval`, `denied`, `search`,
    `memory`, `pipeline`): hoje ignorados na UI — o chat mostra texto/raciocínio/fontes.
    O site tem gaveta de logs e aprovação de comandos (`/api/step`); o app ainda não.
-2. **Widget com atualização periódica** via WorkManager (15 min) — hoje é cache + ↻.
+2. **Widget com atualização periódica** via WorkManager (15 min) — hoje é cache + ↻ (RemoteViews clássico desde a v2.1.1).
 3. **Markdown nas respostas** (negrito/código/listas) — V1 renderiza texto puro.
 4. **Shape morphing real entre telas** no Expressive 2 (hoje: springs + FAB menu +
    shapes grandes; morph geométrico entre destinos é parcial).
