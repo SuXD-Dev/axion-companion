@@ -65,13 +65,21 @@ fun ChatBubble(msg: ChatMsg, groupedWithPrev: Boolean = false) {
     ) {
         if (isUser) {
             // ---- bolha do usuário: largura acompanha o conteúdo, nunca a tela ----
+            // NEUTRA nas skins de apps reais (cinza no ChatGPT, papel no Claude,
+            // container sutil no Gemini); azul primária só no Axion COLD.
+            val bubbleColor = if (spec.traits.neutralUserBubble) {
+                c.surfaceContainerHighest
+            } else {
+                c.primary
+            }
+            val onBubble = if (spec.traits.neutralUserBubble) c.onSurface else c.onPrimary
             BoxWithConstraints(Modifier.fillMaxWidth()) {
                 val maxBubbleWidth = maxWidth * 0.84f
                 Column(
                     Modifier
                         .widthIn(max = maxBubbleWidth)
                         .background(
-                            color = c.primary,
+                            color = bubbleColor,
                             shape = RoundedCornerShape(
                                 topStart = spec.traits.userCorner,
                                 topEnd = spec.traits.userCorner,
@@ -85,7 +93,7 @@ fun ChatBubble(msg: ChatMsg, groupedWithPrev: Boolean = false) {
                     Text(
                         msg.content,
                         style = MaterialTheme.typography.bodyLarge,
-                        color = c.onPrimary,
+                        color = onBubble,
                     )
                 }
             }

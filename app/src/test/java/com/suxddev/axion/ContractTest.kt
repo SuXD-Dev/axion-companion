@@ -218,6 +218,26 @@ class ContractTest {
     }
 
     @Test
+    fun bolhaNeutraNasSkinsReais() {
+        // apps reais: bolha do usuário NEUTRA (cinza/papel), nunca a cor da marca
+        assertTrue(skinSpec(Skin.OPEN).traits.neutralUserBubble)
+        assertTrue(skinSpec(Skin.CRAIL).traits.neutralUserBubble)
+        assertTrue(skinSpec(Skin.SPARK).traits.neutralUserBubble)
+        // Axion COLD: bolha azul é assinatura original
+        assertFalse(skinSpec(Skin.AXION).traits.neutralUserBubble)
+    }
+
+    @Test
+    fun sparkEnviarAzulChapadoComoOGemini() {
+        // Gemini real: botão AZUL CHAPADO com seta ↑ — gradiente só no greeting
+        val spark = skinSpec(Skin.SPARK)
+        assertEquals(com.suxddev.axion.theme.SendStyle.BRAND, spark.traits.sendStyle)
+        assertEquals(com.suxddev.axion.theme.SendGlyph.UP, spark.traits.sendGlyph)
+        // o gradiente 3-cores continua sendo a assinatura do wordmark/empty state
+        assertEquals(3, spark.traits.brandGradient.size)
+    }
+
+    @Test
     fun gradientesDeSkinSempreDefinidos() {
         Skin.entries.forEach { skin ->
             // Axion usa o mesmo par azul→violeta do site; Open é vazio (chapado)

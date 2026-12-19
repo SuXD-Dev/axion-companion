@@ -104,6 +104,9 @@ data class SkinTraits(
     val itemVerticalPadding: Dp,
     /** chips de sugestão no estado vazio */
     val suggestions: Boolean,
+    /** bolha do usuário NEUTRA (cinza no ChatGPT, papel no Claude, container no Gemini) —
+     *  nunca a cor da marca; false = bolha na cor primária (só Axion) */
+    val neutralUserBubble: Boolean,
 )
 
 @Immutable
@@ -422,6 +425,7 @@ fun skinSpec(skin: Skin): SkinSpec {
                 bordered = false,
                 itemVerticalPadding = 14.dp,
                 suggestions = true,
+                neutralUserBubble = true,
             ),
             motion = SkinMotion(180, 140, EASE_STANDARD, EASE_IN, 1f, 400f, useSprings = false),
         )
@@ -447,11 +451,12 @@ fun skinSpec(skin: Skin): SkinSpec {
                 bordered = true,
                 itemVerticalPadding = 14.dp,
                 suggestions = true,
+                neutralUserBubble = true,
             ),
             motion = SkinMotion(200, 150, EASE_OUT, EASE_IN, 1f, 400f, useSprings = false),
         )
 
-        Skin.SPARK -> SkinSpec(
+            Skin.SPARK -> SkinSpec(
             skin = skin,
             dark = sparkDark(),
             light = sparkLight(),
@@ -462,9 +467,11 @@ fun skinSpec(skin: Skin): SkinSpec {
                 assistantFont = Manrope,
                 userCorner = 24.dp,
                 userTail = 8.dp,
-                composerShape = RoundedCornerShape(28.dp),
-                sendStyle = SendStyle.GRADIENT,
-                sendGlyph = SendGlyph.SPARKLE,
+                composerShape = RoundedCornerShape(32.dp),
+                // Gemini real: botão AZUL CHAPADO com seta (o gradiente fica só no
+                // greeting/splash); o gradiente 3-cores aqui é a assinatura do wordmark
+                sendStyle = SendStyle.BRAND,
+                sendGlyph = SendGlyph.UP,
                 brandGradient = SkinBrandGradient.getValue(skin),
                 glassDefault = false,
                 orbs = false,
@@ -472,6 +479,7 @@ fun skinSpec(skin: Skin): SkinSpec {
                 bordered = false,
                 itemVerticalPadding = 16.dp,
                 suggestions = true,
+                neutralUserBubble = true,
             ),
             motion = SkinMotion(250, 180, EASE_OUT, EASE_IN, 0.8f, 320f, useSprings = true),
         )
@@ -497,6 +505,7 @@ fun skinSpec(skin: Skin): SkinSpec {
                 bordered = false,
                 itemVerticalPadding = 12.dp,
                 suggestions = false,
+                neutralUserBubble = false, // bolha azul COLD é assinatura do Axion
             ),
             motion = SkinMotion(300, 200, EASE_OUT, EASE_IN, 0.6f, 400f, useSprings = true),
         )

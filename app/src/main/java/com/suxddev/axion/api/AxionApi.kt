@@ -213,7 +213,13 @@ class AxionApi(
                     }
                     else -> t?.message ?: "conexão caiu"
                 }
-                cb.onFailure(msg)
+                // "unexpected end of stream" é técnico e assusta: traduz pro usuário
+                val friendly = if (msg.contains("unexpected end of stream")) {
+                    "a conexão com o axiond caiu no meio da resposta — toque pra reenviar"
+                } else {
+                    msg
+                }
+                cb.onFailure(friendly)
             }
         }
         return EventSources.createFactory(sseClient).newEventSource(req, listener)
@@ -222,6 +228,10 @@ class AxionApi(
     /**
      * POST /api/chat — streaming token a token.
      * Modo Work vai como "code" (contrato do servidor). NoThinking força think:false.
+     * `Connection: close` em TODO SSE: o axiond (C++, sem timeout de chunked) fecha
+     * conexões keep-alive reaproveitadas no meio do stream → "unexpected end of
+     * stream" no okhttp. Conexão fresca por stream elimina a raiz do problema.
+     * (POST não é idempotente: caiu, o usuário reenvia — nunca re-POSTamos em silêncio.)
      */
     fun chat(
         sessionId: String,
@@ -252,12 +262,56 @@ class AxionApi(
             .toString()
         val req = request("/api/chat")
             .header("Content-Type", "application/json")
+            .header("Connection", "close")
             .post(body.toRequestBody(json))
             .build()
         return openSse(req, cb)
     }
 
-    /** GET /api/term/stream?id=... — saída do PTY (daemon --run/--stop). */
-    fun termStream(id: String, cb: SseCallbacks): EventSource =
-        openSse(request("/api/term/stream?id=$id").get().build(), cb)
+    /**
+     * GET /api/term/stream?id=... — saída do PTY (daemon --run/--stop).
+     * GET é idempotente: se a conexão cair SEM NENHUM evento (keep-alive morto
+     * antes do primeiro frame), reabrimos 1 vez com o listener original. Se cair
+     * de novo, aí sim vira erro pro usuário.
+     */
+    fun termStream(id: String, cb: SseCallbacks): EventSource {
+        fun buildReq() = request("/api/term/stream?id=$id")
+            .header("Connection", "close")
+            .get()
+            .build()
+        return openSse(
+            buildReq(),
+            RetriableSse(cb) { openSse(buildReq(), cb) },
+        )
+    }
+}
+
+/**
+ * Wrapper de callback que reabre um stream GET UMA vez quando a conexão cai
+ * sem erro do servidor e sem nenhum evento ainda (keep-alive cortado pelo
+ * daemon). O POST do chat NÃO usa isto: re-POSTar duplicaria a resposta.
+ */
+private class RetriableSse(
+    private val inner: AxionApi.SseCallbacks,
+    private val onRetry: () -> okhttp3.sse.EventSource,
+) : AxionApi.SseCallbacks {
+    private var retried = false
+    private var sawEvent = false
+
+    override fun onEvent(type: String, data: JSONObject) {
+        sawEvent = true
+        inner.onEvent(type, data)
+    }
+
+    override fun onFailure(message: String) {
+        // HTTP 4xx/5xx = resposta REAL do servidor: não é queda de keep-alive, propaga
+        if (!retried && !sawEvent && !message.contains("HTTP 4") && !message.contains("HTTP 5")) {
+            retried = true
+            onRetry()
+        } else {
+            inner.onFailure(message)
+        }
+    }
+
+    override fun onClosed() = inner.onClosed()
 }

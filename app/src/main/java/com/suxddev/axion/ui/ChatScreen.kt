@@ -1,5 +1,6 @@
 package com.suxddev.axion.ui
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -190,23 +191,8 @@ fun ChatScreen(vm: AxionViewModel, onNavigate: (Screen) -> Unit) {
                         }
                     },
                     title = {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text("Axion", style = MaterialTheme.typography.titleLarge)
-                            Spacer(Modifier.width(8.dp))
-                            Text(
-                                when (vm.healthOnline) {
-                                    true -> "online"
-                                    false -> "offline"
-                                    null -> "…"
-                                },
-                                style = MaterialTheme.typography.labelMedium,
-                                color = when (vm.healthOnline) {
-                                    true -> c.primary
-                                    false -> c.error
-                                    null -> c.onSurfaceVariant
-                                },
-                            )
-                        }
+                        // apps reais: só o nome no header — status mora no empty state e no ⓘ
+                        Text("Axion", style = MaterialTheme.typography.titleLarge)
                     },
                     actions = {
                         IconButton(onClick = { onNavigate(Screen.HEALTH) }) {
@@ -454,10 +440,10 @@ private fun SendButton(enabled: Boolean, spec: SkinSpec, onClick: () -> Unit) {
 }
 
 /**
- * Empty state por skin — os apps reais cumprimentam e sugerem:
- *  · Open: wordmark grande + sugestões;
- *  · Crail: "bom dia" em serif sobre marfim;
- *  · Spark: "olá, <nome>" com ✦ e chips;
+ * Empty state por skin — como os apps reais cumprimentam:
+ *  · Open (ChatGPT): "Em que eu posso ajudar hoje?" centralizado, sem logo;
+ *  · Crail (Claude): "oi, <nome>" em SERIF sobre o fundo papel — assinatura Claude;
+ *  · Spark (Gemini): "Olá, <nome>" GRANDE com a segunda linha em GRADIENTE;
  *  · Axion: o COLD original com dica de estado do daemon.
  */
 @Composable
@@ -472,15 +458,16 @@ private fun EmptyState(name: String, online: Boolean?, spec: SkinSpec, onSuggest
     ) {
         when (spec.skin) {
             Skin.OPEN -> {
-                Text("Axion", style = MaterialTheme.typography.displaySmall, color = c.onSurface)
+                // ChatGPT real: saudação centralizada em cima, sem wordmark gigante
                 Text(
-                    "em que eu posso ajudar hoje?",
-                    style = MaterialTheme.typography.bodyLarge,
-                    color = c.onSurfaceVariant,
-                    modifier = Modifier.padding(top = 8.dp),
+                    "Em que eu posso ajudar hoje?",
+                    style = MaterialTheme.typography.headlineMedium,
+                    color = c.onSurface,
+                    textAlign = TextAlign.Center,
                 )
             }
             Skin.CRAIL -> {
+                // Claude real: serif da própria resposta, sobre o papel
                 Text(
                     if (name.isNotBlank()) "oi, $name" else "oi",
                     style = MaterialTheme.typography.headlineMedium.copy(
@@ -490,21 +477,24 @@ private fun EmptyState(name: String, online: Boolean?, spec: SkinSpec, onSuggest
                 )
                 Text(
                     "bora pensar junto?",
-                    style = MaterialTheme.typography.bodyLarge,
+                    style = MaterialTheme.typography.bodyLarge.copy(
+                        fontFamily = spec.traits.assistantFont,
+                    ),
                     color = c.onSurfaceVariant,
                     modifier = Modifier.padding(top = 8.dp),
                 )
             }
             Skin.SPARK -> {
+                // Gemini real: "Olá, <nome>" display + segunda linha em gradiente
                 Text(
-                    "olá${if (name.isNotBlank()) ", $name" else ""}",
-                    style = MaterialTheme.typography.headlineMedium,
+                    "Olá${if (name.isNotBlank()) ", $name" else ""}",
+                    style = MaterialTheme.typography.displaySmall,
                     color = c.onSurface,
                 )
                 Spacer(Modifier.height(6.dp))
                 Text(
                     "como o Axion pode ajudar?",
-                    style = MaterialTheme.typography.bodyLarge.copy(
+                    style = MaterialTheme.typography.headlineSmall.copy(
                         brush = Brush.linearGradient(spec.traits.brandGradient),
                     ),
                     textAlign = TextAlign.Center,
@@ -538,26 +528,62 @@ private fun EmptyState(name: String, online: Boolean?, spec: SkinSpec, onSuggest
                 Skin.SPARK -> listOf("algo novo pra hoje", "brainstorm comigo", "explica fácil", "planeja minha semana")
                 Skin.AXION -> emptyList()
             }
-            Column(
-                Modifier.padding(top = 28.dp).widthIn(max = 420.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp),
-            ) {
-                suggestions.forEach { s ->
-                    Surface(
-                        onClick = { onSuggestion(s) },
-                        shape = MaterialTheme.shapes.medium,
-                        color = c.surfaceContainerHigh,
-                        contentColor = c.onSurface,
-                        modifier = Modifier.fillMaxWidth(),
-                    ) {
-                        Text(
-                            s,
-                            style = MaterialTheme.typography.bodyLarge,
-                            modifier = Modifier.padding(horizontal = 18.dp, vertical = 14.dp),
-                        )
+            if (spec.skin == Skin.OPEN) {
+                // ChatGPT real: chips OUTLINE pequenos, não cards encadeados
+                Column(
+                    Modifier.padding(top = 28.dp).widthIn(max = 420.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    suggestions.chunked(2).forEach { rowItems ->
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            rowItems.forEach { s ->
+                                SuggestionChipOutline(s) { onSuggestion(s) }
+                            }
+                        }
+                    }
+                }
+            } else {
+                Column(
+                    Modifier.padding(top = 28.dp).widthIn(max = 420.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    suggestions.forEach { s ->
+                        Surface(
+                            onClick = { onSuggestion(s) },
+                            shape = MaterialTheme.shapes.medium,
+                            color = c.surfaceContainerHigh,
+                            contentColor = c.onSurface,
+                            modifier = Modifier.fillMaxWidth(),
+                        ) {
+                            Text(
+                                s,
+                                style = MaterialTheme.typography.bodyLarge,
+                                modifier = Modifier.padding(horizontal = 18.dp, vertical = 14.dp),
+                            )
+                        }
                     }
                 }
             }
         }
+    }
+}
+
+/** Chip de sugestão outline fino — como os prompt starters do ChatGPT. */
+@Composable
+private fun SuggestionChipOutline(text: String, onClick: () -> Unit) {
+    val c = MaterialTheme.colorScheme
+    Surface(
+        onClick = onClick,
+        shape = MaterialTheme.shapes.large,
+        color = Color.Transparent,
+        contentColor = c.onSurface,
+        border = BorderStroke(1.dp, c.outlineVariant),
+        modifier = Modifier,
+    ) {
+        Text(
+            text,
+            style = MaterialTheme.typography.bodyMedium,
+            modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
+        )
     }
 }
