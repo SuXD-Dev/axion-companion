@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <!-- Dark-first: o tema Compose assume tudo; este é só o splash/fundo da janela -->
-    <style name="Theme.AxionCompanion" parent="android:Theme.Material.NoActionBar">
+    <style name="Theme.AxionApp" parent="android:Theme.Material.NoActionBar">
         <item name="android:windowBackground">@color/axion_bg</item>
         <item name="android:statusBarColor">@android:color/transparent</item>
         <item name="android:navigationBarColor">@android:color/transparent</item>

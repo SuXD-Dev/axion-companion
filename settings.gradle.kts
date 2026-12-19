@@ -14,5 +14,5 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = "AxionCompanion"
+rootProject.name = "AxionApp"
 include(":app")

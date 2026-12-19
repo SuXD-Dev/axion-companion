@@ -343,7 +343,7 @@ fun SettingsScreen(vm: AxionViewModel, onBack: () -> Unit) {
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
                     Text(
-                        "Axion Companion v${BuildConfig.VERSION_NAME}",
+                        "AxionApp v${BuildConfig.VERSION_NAME}",
                         style = MaterialTheme.typography.labelMedium,
                         color = c.onSurfaceVariant,
                     )

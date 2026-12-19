@@ -18,8 +18,11 @@ android {
         targetSdk = 36
 
         // Versão única do app: SÓ aqui. README e CONTEXT referenciam este valor.
-        versionCode = 6
-        versionName = "2.0.2"
+        // v2.1.0 "EXPRESSIVE" — 8 skins (Z.ai, ZCode, Kimi, Qwen), Live Blur OneUI,
+        // Terminal, Modo Code (Codex/Claude/Qwen designs), MCPs/Skills/Plugins,
+        // ícone novo, animações springs, auto-resume do stream.
+        versionCode = 7
+        versionName = "2.1.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
