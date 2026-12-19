@@ -10,11 +10,15 @@ import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import com.suxddev.axion.theme.AXION_CORES_FIXAS
+import com.suxddev.axion.theme.LiveBlurConfig
+import com.suxddev.axion.theme.LiveBlurStyle
 import com.suxddev.axion.theme.Skin
 import com.suxddev.axion.theme.MonetMode
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
+import org.json.JSONArray
+import org.json.JSONObject
 
 /** Preferências de geração — mesmos campos/limites do ax_gen do site. */
 data class GenPrefs(
@@ -34,6 +38,87 @@ data class Persona(
     val instructions: String = "",
 )
 
+/**
+ * FERRAMENTAS (v2.1) — MCPs / Skills / Plugins do app. Têm nome + descrição +
+ * toggle; o bloco das ATIVAS entra no prompt de cada mensagem (o axiond usa o
+ * que souber: o protocolo RUN: do modo code é a mão do agente).
+ */
+data class ToolEntry(
+    val id: String,
+    val name: String,
+    val desc: String,
+    val enabled: Boolean,
+    val builtin: Boolean = true,
+)
+
+data class ToolsState(
+    val mcps: List<ToolEntry> = DEFAULT_MCPS,
+    val skills: List<ToolEntry> = DEFAULT_SKILLS,
+    val plugins: List<ToolEntry> = DEFAULT_PLUGINS,
+) {
+    fun active(): List<ToolEntry> = (mcps + skills + plugins).filter { it.enabled }
+
+    companion object {
+        val DEFAULT_MCPS = listOf(
+            ToolEntry("axion-fs", "axion-fs", "arquivos e pastas do ~/Axion (ler, escrever, listar)", true),
+            ToolEntry("axion-web", "axion-web", "busca web com leitura de página e citação de fontes", true),
+            ToolEntry("axion-memory", "axion-memory", "memórias de longo prazo entre conversas (SQLite FTS5)", true),
+        )
+        val DEFAULT_SKILLS = listOf(
+            ToolEntry("web-dev", "web-dev", "sites e apps completos de uma vez", false),
+            ToolEntry("pptx", "pptx", "apresentações .pptx prontas", false),
+            ToolEntry("xlsx", "xlsx", "planilhas, relatórios e dashboards .xlsx", false),
+            ToolEntry("image-gen", "image-gen", "imagens por descrição", false),
+        )
+        val DEFAULT_PLUGINS = listOf(
+            ToolEntry("axion-code", "axion-code", "CLI de programação universal (AxionCode)", true),
+            ToolEntry("term", "term", "terminal bash real via PTY no aparelho", true),
+        )
+    }
+}
+
+/** Serialização das tools: JSON de uma linha (DataStore gosta de string). */
+object ToolsJson {
+    fun encode(t: ToolsState): String {
+        fun arr(list: List<ToolEntry>) = JSONArray().apply {
+            list.forEach { e ->
+                put(JSONObject().put("id", e.id).put("name", e.name).put("desc", e.desc).put("enabled", e.enabled))
+            }
+        }
+        return JSONObject()
+            .put("mcps", arr(t.mcps))
+            .put("skills", arr(t.skills))
+            .put("plugins", arr(t.plugins))
+            .toString()
+    }
+
+    fun decode(raw: String?): ToolsState {
+        if (raw.isNullOrBlank()) return ToolsState()
+        return try {
+            val j = JSONObject(raw)
+            fun list(key: String): List<ToolEntry> {
+                val a = j.optJSONArray(key) ?: return emptyList()
+                return buildList {
+                    for (i in 0 until a.length()) {
+                        val e = a.optJSONObject(i) ?: continue
+                        add(
+                            ToolEntry(
+                                id = e.optString("id"),
+                                name = e.optString("name").ifBlank { e.optString("id") },
+                                desc = e.optString("desc"),
+                                enabled = e.optBoolean("enabled", false),
+                            ),
+                        )
+                    }
+                }
+            }
+            ToolsState(mcps = list("mcps"), skills = list("skills"), plugins = list("plugins"))
+        } catch (e: Exception) {
+            ToolsState()
+        }
+    }
+}
+
 data class AppSettings(
     val baseUrl: String = "http://192.168.1.234:3001",
     val skin: Skin = Skin.AXION,
@@ -45,6 +130,12 @@ data class AppSettings(
     val cloudTs: Long = 0,
     val gen: GenPrefs = GenPrefs(),
     val persona: Persona = Persona(),
+    /** v2.1 — Live Blur OneUI no streaming (estilo/intensidade/velocidade) */
+    val liveBlur: LiveBlurConfig = LiveBlurConfig.DEFAULT,
+    /** v2.1 — design do Modo Code (codex / claude-code / claude-desktop / qwen-*) */
+    val codeDesign: String = "codex",
+    /** v2.1 — MCPs/Skills/Plugins ativos (vai pro prompt de cada turno) */
+    val tools: ToolsState = ToolsState(),
 ) {
     val glass: Boolean get() = glassOverride ?: skinGlassDefault(skin)
 
@@ -79,6 +170,13 @@ class SettingsStore(private val context: Context) {
         val P_YOU = stringPreferencesKey("persona_you")
         val P_INS = stringPreferencesKey("persona_instructions")
         val LAST_HEALTH = stringPreferencesKey("last_health")
+        // v2.1 — Live Blur · Code Design · Tools (LOCAIS: não vão pro blob do site)
+        val LB_EN = booleanPreferencesKey("lb_enabled")
+        val LB_STYLE = stringPreferencesKey("lb_style")
+        val LB_INT = floatPreferencesKey("lb_intensity")
+        val LB_SPEED = floatPreferencesKey("lb_speed")
+        val CODE_DESIGN = stringPreferencesKey("code_design")
+        val TOOLS = stringPreferencesKey("tools_json")
     }
 
     val settings: Flow<AppSettings> = context.dataStore.data.map { p -> p.toSettings() }
@@ -112,6 +210,14 @@ class SettingsStore(private val context: Context) {
             youName = (this[K.P_YOU] ?: "").take(24),
             instructions = (this[K.P_INS] ?: "").take(2000),
         ),
+        liveBlur = LiveBlurConfig(
+            enabled = this[K.LB_EN] ?: true,
+            style = LiveBlurStyle.fromId(this[K.LB_STYLE]),
+            intensity = (this[K.LB_INT] ?: 0.5f).coerceIn(0f, 1f),
+            speed = (this[K.LB_SPEED] ?: 1f).coerceIn(0.25f, 2f),
+        ),
+        codeDesign = (this[K.CODE_DESIGN] ?: "codex").ifBlank { "codex" },
+        tools = ToolsJson.decode(this[K.TOOLS]),
     )
 
     suspend fun setBaseUrl(url: String) = edit { it[K.BASE_URL] = url.trim().trimEnd('/') }
@@ -135,6 +241,18 @@ class SettingsStore(private val context: Context) {
         it[K.P_YOU] = p.youName.take(24)
         it[K.P_INS] = p.instructions.take(2000)
     }
+
+    // v2.1 — Live Blur / Code Design / Tools (só aqui: blob do site NÃO muda)
+    suspend fun setLiveBlur(cfg: LiveBlurConfig) = edit {
+        it[K.LB_EN] = cfg.enabled
+        it[K.LB_STYLE] = cfg.style.id
+        it[K.LB_INT] = cfg.intensity
+        it[K.LB_SPEED] = cfg.speed
+    }
+
+    suspend fun setCodeDesign(id: String) = edit { it[K.CODE_DESIGN] = id }
+
+    suspend fun setTools(t: ToolsState) = edit { it[K.TOOLS] = ToolsJson.encode(t) }
 
     private suspend fun edit(block: (androidx.datastore.preferences.core.MutablePreferences) -> Unit) {
         context.dataStore.edit { block(it) }

@@ -1,8 +1,15 @@
 package com.suxddev.axion.ui
 
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -38,7 +45,7 @@ import com.suxddev.axion.vm.AxionViewModel
 import com.suxddev.axion.vm.Auth
 import dev.chrisbanes.haze.hazeSource
 
-enum class Screen { CHAT, HEALTH, SETTINGS }
+enum class Screen { CHAT, CODE, TERMINAL, TOOLS, HEALTH, SETTINGS }
 
 /**
  * Fundo: skin Axion = "shader vivo" (gradiente + orbes — é o que o Liquid Glass
@@ -50,7 +57,7 @@ fun WallpaperBackground(modifier: Modifier = Modifier) {
     val spec = LocalSkinSpec.current
 
     if (!spec.traits.orbs) {
-        // Open/Crail/Spark: fundo chapado da skin (igual ChatGPT #212121 / Claude / Gemini)
+        // Open/Crail/Spark/Kimi/Qwen/Zai/Zcode: fundo chapado da skin (igual apps reais)
         Box(modifier.background(c.background))
         return
     }
@@ -103,10 +110,37 @@ fun AppRoot(vm: AxionViewModel) {
         when (vm.auth) {
             Auth.CHECKING -> Splash()
             Auth.OPEN -> LoginScreen(vm)
-            Auth.OK -> when (screen) {
-                Screen.CHAT -> ChatScreen(vm, onNavigate = { screen = it })
-                Screen.HEALTH -> HealthScreen(vm, onBack = { screen = Screen.CHAT })
-                Screen.SETTINGS -> SettingsScreen(vm, onBack = { screen = Screen.CHAT })
+            Auth.OK -> {
+                // v2.1 — EXPENSIVE AS F*CK: transição de tela DIRECIONAL com spring
+                // hero (overshoot), slide + fade + scale, tudo M3 Expressive.
+                AnimatedContent(
+                    targetState = screen,
+                    transitionSpec = {
+                        val forward = targetState.ordinal >= initialState.ordinal
+                        val dir = if (forward) 1 else -1
+                        (slideInHorizontally(
+                            initialOffsetX = { it / 3 * dir },
+                            animationSpec = spring(dampingRatio = 0.8f, stiffness = Spring.StiffnessMediumLow),
+                        ) + fadeIn(spring(stiffness = Spring.StiffnessMedium)) +
+                            scaleIn(initialScale = 0.94f, animationSpec = spring(dampingRatio = 0.7f, stiffness = 340f)))
+                            .togetherWith(
+                                slideOutHorizontally(
+                                    targetOffsetX = { -it / 4 * dir },
+                                    animationSpec = spring(dampingRatio = 1f, stiffness = Spring.StiffnessMedium),
+                                ) + fadeOut(spring(stiffness = Spring.StiffnessHigh)),
+                            )
+                    },
+                    label = "screen",
+                ) { s ->
+                    when (s) {
+                        Screen.CHAT -> ChatScreen(vm, onNavigate = { screen = it })
+                        Screen.CODE -> CodeModeScreen(vm, onBack = { screen = Screen.CHAT })
+                        Screen.TERMINAL -> TerminalScreen(vm, onBack = { screen = Screen.CHAT })
+                        Screen.TOOLS -> ToolsScreen(vm, onBack = { screen = Screen.CHAT })
+                        Screen.HEALTH -> HealthScreen(vm, onBack = { screen = Screen.CHAT })
+                        Screen.SETTINGS -> SettingsScreen(vm, onBack = { screen = Screen.CHAT })
+                    }
+                }
             }
         }
 
@@ -149,7 +183,7 @@ fun Splash() {
         // wordmark com o gradiente assinatura da skin (Axion: azul→violeta)
         val brand = spec.traits.brandGradient
         Text(
-            "Axion",
+            "AxionApp",
             style = if (brand.isNotEmpty()) {
                 MaterialTheme.typography.displayMedium.copy(brush = Brush.linearGradient(brand))
             } else {

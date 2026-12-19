@@ -11,6 +11,13 @@ import com.suxddev.axion.data.GenPrefs
 import com.suxddev.axion.data.Persona
 import com.suxddev.axion.theme.MonetMode
 import com.suxddev.axion.theme.Skin
+import com.suxddev.axion.theme.LiveBlurConfig
+import com.suxddev.axion.theme.LiveBlurStyle
+import com.suxddev.axion.theme.liveBlurRadiusDp
+import com.suxddev.axion.theme.CodeDesign
+import com.suxddev.axion.data.ToolsState
+import com.suxddev.axion.data.ToolsJson
+import com.suxddev.axion.terminal.AnsiStreamParser
 import com.suxddev.axion.theme.SkinBrandGradient
 import com.suxddev.axion.theme.axionFixedPalette
 import com.suxddev.axion.theme.paletteFromCores
@@ -250,6 +257,126 @@ class ContractTest {
             // o spec sempre carrega o MESMO gradiente do mapa (uma fonte da verdade)
             assertEquals(grad, skinSpec(skin).traits.brandGradient)
         }
+    }
+
+    // ---- v2.1: skins novas ----
+
+    @Test
+    fun skinsNovasAssinaturaVisualCorreta() {
+        // Kimi: brand book Moonshot — azul 007CFF no light, ciano 00F6FF no gradiente
+        val kimi = skinSpec(Skin.KIMI)
+        assertEquals(0xFF007CFF.toInt(), kimi.light.primary.toArgb())
+        assertEquals(2, kimi.traits.brandGradient.size)
+
+        // Qwen: violeta oficial 615CED no light
+        val qwen = skinSpec(Skin.QWEN)
+        assertEquals(0xFF615CED.toInt(), qwen.light.primary.toArgb())
+
+        // Zai: azul de marca 1F8AFF sobre quase-preto, dark-first
+        val zai = skinSpec(Skin.ZAI)
+        assertEquals(0xFF1F8AFF.toInt(), zai.dark.primary.toArgb())
+        assertFalse(zai.traits.followsSystemDark)
+
+        // Zcode: mono JetBrains + marca terminal + bordas de IDE
+        val zcode = skinSpec(Skin.ZCODE)
+        assertEquals(com.suxddev.axion.theme.AssistantMark.TERMINAL, zcode.traits.assistantMark)
+        assertTrue(zcode.traits.bordered)
+    }
+
+    @Test
+    fun bolhaNeutraNasSkinsReaisV21() {
+        listOf(Skin.KIMI, Skin.QWEN, Skin.ZAI, Skin.ZCODE).forEach {
+            assertTrue("skin $it deveria ter bolha neutra", skinSpec(it).traits.neutralUserBubble)
+        }
+    }
+
+    @Test
+    fun larguraDaBolhaSaudavelEmTodaSkin() {
+        Skin.entries.forEach {
+            val w = skinSpec(it).traits.userMaxWidth
+            assertTrue("skin $it largura fora da faixa: $w", w in 0.5f..0.95f)
+        }
+    }
+
+    // ---- v2.1: Live Blur ----
+
+    @Test
+    fun liveBlurOffNuncaBorra() {
+        val cfg = LiveBlurConfig(enabled = false, style = LiveBlurStyle.BREATHING)
+        assertEquals(0f, liveBlurRadiusDp(cfg, streaming = true, phase = 0.5f))
+        val cfg2 = LiveBlurConfig(enabled = true, style = LiveBlurStyle.OFF)
+        assertEquals(0f, liveBlurRadiusDp(cfg2, streaming = true, phase = 0.5f))
+        // parado de gerar: também sem blur
+        assertEquals(0f, liveBlurRadiusDp(LiveBlurConfig(), streaming = false, phase = 0.5f))
+    }
+
+    @Test
+    fun liveBlurRespiraNaFaixa() {
+        val cfg = LiveBlurConfig(enabled = true, style = LiveBlurStyle.BREATHING, intensity = 0.5f)
+        var max = 0f
+        for (i in 0..99) {
+            val r = liveBlurRadiusDp(cfg, streaming = true, phase = i / 100f)
+            if (r > max) max = r
+        }
+        assertTrue("máx deveria ser >0: $max", max > 0f)
+        assertTrue("máx deveria respeitar 36*intensidade: $max", max <= 18f + 0.001f)
+    }
+
+    // ---- v2.1: Tools (MCPs/Skills/Plugins) ----
+
+    @Test
+    fun toolsJsonRoundtrip() {
+        val t = ToolsState().copy(
+            skills = ToolsState.DEFAULT_SKILLS.map { it.copy(enabled = true) },
+        )
+        val decoded = ToolsJson.decode(ToolsJson.encode(t))
+        assertEquals(t.skills.size, decoded.skills.size)
+        assertEquals(true, decoded.skills.first().enabled)
+        // ativos = ligados de todas as seções
+        assertTrue(decoded.active().any { it.id == "axion-web" })
+    }
+
+    @Test
+    fun toolsJsonCorrompidoNaoExplode() {
+        assertEquals(3, ToolsJson.decode("lixo{{{{").mcps.size)  // defaults
+        assertEquals(0, ToolsJson.decode("{\"mcps\":[]}").mcps.size)
+    }
+
+    // ---- v2.1: Terminal (parser ANSI) ----
+
+    @Test
+    fun ansiParserEngoleEscapeCortadoNoMeio() {
+        val f = AnsiStreamParser.Feeder()
+        // primeira metade do escape numa chunk, resto na outra — não pode travar
+        val a = f.feed("ok\u001B[3")
+        assertTrue(a.isEmpty())          // nenhuma linha fechou ainda
+        val b = f.feed("4mAZUL\u001B[0m fim\n")
+        assertEquals(1, b.size)
+        val span = b[0].spans
+        assertTrue(span.any { it.fg == 4 && it.text.contains("AZUL") })
+        assertTrue(span.any { it.fg == null && it.text.contains("fim") })
+    }
+
+    @Test
+    fun ansiParserEstiloAtravessaLinhas() {
+        val f = AnsiStreamParser.Feeder()
+        val lines = f.feed("\u001B[31mvermelho 1\nlinha 2 ainda vermelha\n")
+        assertEquals(2, lines.size)
+        assertEquals(1, lines[1].spans.first().fg)   // o estilo seguiu pra linha 2
+    }
+
+    // ---- v2.1: Modo Code ----
+
+    @Test
+    fun codeDesignsTodosPintaveis() {
+        CodeDesign.entries.forEach { d ->
+            val spec = com.suxddev.axion.theme.codeDesignSpec(d)
+            assertTrue("bg inválido em $d", spec.bg.alpha > 0f)
+            assertTrue("accent inválido em $d", spec.accent.alpha > 0f)
+            assertTrue("header vazio em $d", spec.header.isNotBlank())
+        }
+        assertEquals(CodeDesign.CODEX, CodeDesign.fromId("nonsense"))
+        assertEquals(CodeDesign.QWEN_CODER, CodeDesign.fromId("qwen-coder"))
     }
 
     // ---- erros ----

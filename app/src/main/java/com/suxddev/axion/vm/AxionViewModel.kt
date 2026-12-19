@@ -10,7 +10,9 @@ import androidx.lifecycle.viewModelScope
 import com.suxddev.axion.api.ApiException
 import com.suxddev.axion.api.AxionApi
 import com.suxddev.axion.api.ChatMsg
+import com.suxddev.axion.api.CmdBlock
 import com.suxddev.axion.api.Health
+import com.suxddev.axion.api.PendingApproval
 import com.suxddev.axion.api.Sess
 import com.suxddev.axion.api.SessionRow
 import com.suxddev.axion.api.Source
@@ -18,9 +20,15 @@ import com.suxddev.axion.api.Usage
 import com.suxddev.axion.data.AppSettings
 import com.suxddev.axion.data.CloudSync
 import com.suxddev.axion.data.GenPrefs
+import com.suxddev.axion.data.Persona
 import com.suxddev.axion.data.SettingsStore
 import com.suxddev.axion.data.TokenVault
+import com.suxddev.axion.data.ToolEntry
+import com.suxddev.axion.data.ToolsState
 import com.suxddev.axion.daemon.DaemonController
+import com.suxddev.axion.terminal.AnsiStreamParser
+import com.suxddev.axion.terminal.LocalShell
+import com.suxddev.axion.theme.LiveBlurConfig
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -32,7 +40,7 @@ import org.json.JSONObject
 /** checking = validando token salvo · open = tela de login · ok = dentro (igual ao site) */
 enum class Auth { CHECKING, OPEN, OK }
 
-class AxionViewModel(app: Application) : AndroidViewModel(app) {
+class AxionViewModel(app : Application) : AndroidViewModel(app) {
 
     val store = SettingsStore(app)
     private val api = AxionApi(
@@ -69,6 +77,14 @@ class AxionViewModel(app: Application) : AndroidViewModel(app) {
     var errBubble by mutableStateOf<String?>(null)
         private set
 
+    /** v2.1 — status do turno em texto (buscando…, fallback…, codex pensando…) */
+    var streamNote by mutableStateOf<String?>(null)
+        private set
+
+    /** v2.1 — comando RUN: pendente de aprovação (modo code) */
+    var pendingApproval by mutableStateOf<PendingApproval?>(null)
+        private set
+
     var loginBusy by mutableStateOf(false)
         private set
     var loginError by mutableStateOf<String?>(null)
@@ -81,9 +97,21 @@ class AxionViewModel(app: Application) : AndroidViewModel(app) {
     var paletteBusy by mutableStateOf(false)
         private set
 
+    // ---- terminal (v2.1) ----
+    val termLines = mutableStateListOf<AnsiStreamParser.TLine>()
+    var termRemote by mutableStateOf(true)
+    var termActive by mutableStateOf(false)
+        private set
+    private var termId: String? = null
+    private var termSrc: EventSource? = null
+    private var termShell: LocalShell? = null
+    private var termFeeder = AnsiStreamParser.Feeder()
+
     private var chatStream: EventSource? = null
     private var manualStop = false // stop/logout: a queda do SSE é esperada, não é erro
     private var healthJob: Job? = null
+    private var sawDelta = false   // v2.1: já chegou texto neste turno (→ resume automático)
+    private var resumeAttempts = 0 // 1 retomada silenciosa por turno (POST não é idempotente)
     private val daemon = DaemonController(
         api = api,
         scope = viewModelScope,
@@ -174,6 +202,7 @@ class AxionViewModel(app: Application) : AndroidViewModel(app) {
         chatStream = null
         streaming = false
         daemon.cancel()
+        termStop()
         viewModelScope.launch {
             api.logout()
             TokenVault.clear(getApplication())
@@ -258,6 +287,7 @@ class AxionViewModel(app: Application) : AndroidViewModel(app) {
                 mode = s.mode.ifBlank { "chat" }
                 msgs.clear()
                 msgs.addAll(s.messages)
+                pendingApproval = null
             } catch (e: Exception) {
                 showToast(e.message ?: "erro ao abrir sessão")
             }
@@ -271,6 +301,7 @@ class AxionViewModel(app: Application) : AndroidViewModel(app) {
                 sid = s.id
                 cwd = s.cwd
                 msgs.clear()
+                pendingApproval = null
                 loadSessions()
             } catch (e: Exception) {
                 showToast(e.message ?: "erro ao criar conversa")
@@ -360,13 +391,42 @@ class AxionViewModel(app: Application) : AndroidViewModel(app) {
             }
             "model" -> tagLast { it.copy(model = e.optString("model")) }
             "reset" -> tagLast { it.copy(content = "", reasoning = "") }
+            // v2.1 — modo code de verdade: comandos RUN: executados entram na resposta
+            "cmd" -> tagLast { it.copy(cmds = it.cmds + CmdBlock.from(e)) }
+            // v2.1 — o axiond espera o ✓/✗ do usuário antes de rodar o comando
+            "approval" -> {
+                val cmds = buildList {
+                    val arr = e.optJSONArray("commands")
+                    if (arr != null) for (i in 0 until arr.length()) add(arr.optString(i))
+                }
+                pendingApproval = PendingApproval(e.optString("id"), cmds)
+            }
+            "denied" -> {
+                pendingApproval = null
+                showToast("comando negado")
+            }
+            // v2.1 — pipeline visível: busca, fallback, memórias
+            "search" -> streamNote = if (e.optString("state") == "buscando") "🔍 buscando: ${e.optString("q")}" else null
+            "pipeline" -> streamNote = "⤳ ${e.optString("stage", "")} · ${e.optString("model", "")}"
             "error" -> {
                 errBubble = "⚠ " + e.optString("message", "erro")
                 showToast(e.optString("message", "erro"))
             }
-            // cmd/approval/search/memory/pipeline: o app V1 é chat puro — os eventos de
-            // terminal interativo ficam para uma próxima versão (ver docs/CONTEXT.md)
+            // memory: as memórias já entram invisíveis no system prompt — sem UI
         }
+    }
+
+    /** v2.1 — o turno usa as tools ATIVAS (MCPs/Skills/Plugins) como contexto */
+    private fun personaWithTools(): Persona {
+        val base = settings.persona
+        val act: List<ToolEntry> = settings.tools.active()
+        if (act.isEmpty()) return base
+        val block = buildString {
+            append("\n\n[FERRAMENTAS CONECTADAS NESTE TURNO]\n")
+            act.forEach { append("· ").append(it.name).append(" — ").append(it.desc).append('\n') }
+            append("Use as que fizerem sentido; para executar algo de verdade no aparelho use o protocolo RUN: (uma linha, só nos modos work/code), senão explique o que a ferramenta faria.")
+        }
+        return base.copy(instructions = (base.instructions + block).take(2000))
     }
 
     fun send(text: String? = null) {
@@ -385,38 +445,67 @@ class AxionViewModel(app: Application) : AndroidViewModel(app) {
             }
             if (text == null) input = ""
             msgs.add(ChatMsg(role = "user", content = content))
-            errBubble = null
-            manualStop = false
-            streaming = true
-            val gen = settings.gen
-            chatStream = api.chat(
-                sessionId = sid!!,
-                content = content,
-                mode = mode,
-                gen = gen,
-                persona = settings.persona,
-                userName = settings.userName,
-                cb = object : AxionApi.SseCallbacks {
-                    override fun onEvent(type: String, data: JSONObject) = main { handleEv(type, data) }
-
-                    override fun onFailure(message: String) = main {
-                        if (manualStop) {
-                            // fomos NÓS que paramos (botão stop): queda esperada, sem erro na tela
-                            manualStop = false
-                        } else {
-                            errBubble = "⚠ $message"
-                        }
-                        finishStream()
-                    }
-
-                    override fun onClosed() = main { finishStream() }
-                },
-            )
+            pendingApproval = null
+            resumeAttempts = 0
+            startStream(content)
         }
+    }
+
+    private fun chatCb(): AxionApi.SseCallbacks = object : AxionApi.SseCallbacks {
+        override fun onEvent(type: String, data: JSONObject) = main {
+            if (type == "delta" || type == "reasoning") sawDelta = true
+            handleEv(type, data)
+        }
+
+        override fun onFailure(message: String) = main { onStreamFailure(message) }
+
+        override fun onClosed() = main { finishStream() }
+    }
+
+    private fun startStream(content: String) {
+        errBubble = null
+        manualStop = false
+        sawDelta = false
+        streaming = true
+        val gen = settings.gen
+        chatStream = api.chat(
+            sessionId = sid!!,
+            content = content,
+            mode = mode,
+            gen = gen,
+            persona = personaWithTools(),
+            userName = settings.userName,
+            cb = chatCb(),
+        )
+    }
+
+    /** v2.1 — queda de stream que NÃO é erro do servidor → RETOMADA automática:
+     *  o texto que já chegou fica, um turno [SISTEMA] continua do ponto exato,
+     *  e o usuário nem fica sabendo (badge ⤾ na bolha). */
+    private fun onStreamFailure(msg: String) {
+        if (manualStop) {
+            // fomos NÓS que paramos (botão stop): queda esperada, sem erro na tela
+            manualStop = false
+            finishStream()
+            return
+        }
+        val last = msgs.lastOrNull()
+        val partial = last != null && last.role == "assistant" && last.content.isNotBlank()
+        if (partial && sawDelta && resumeAttempts < 1 && isStreamDrop(msg)) {
+            resumeAttempts++
+            tagLast { it.copy(resumed = true) }
+            errBubble = null
+            streamNote = "⤾ retomando o stream…"
+            startStream(RESUME_PROMPT)
+            return
+        }
+        errBubble = "⚠ $msg"
+        finishStream()
     }
 
     private fun finishStream() {
         streaming = false
+        streamNote = null
         chatStream = null
         val last = msgs.lastOrNull()
         if (last != null && last.role == "assistant" && !last.done) {
@@ -438,6 +527,132 @@ class AxionViewModel(app: Application) : AndroidViewModel(app) {
             }
         }
         finishStream()
+    }
+
+    // ---- aprovação de comando (modo code — o RUN: espera o ✓/✗) ----
+
+    fun approveCmd(ok: Boolean) {
+        val ap = pendingApproval ?: return
+        if (sid == null || streaming) return
+        pendingApproval = null
+        resumeAttempts = 0
+        errBubble = null
+        manualStop = false
+        sawDelta = false
+        streaming = true
+        val gen = settings.gen
+        chatStream = api.step(
+            sessionId = sid!!,
+            cmdId = ap.id,
+            approved = ok,
+            gen = gen,
+            persona = personaWithTools(),
+            userName = settings.userName,
+            cb = chatCb(),
+        )
+    }
+
+    // ---- terminal (v2.1) ----
+
+    fun termStart(remote: Boolean) {
+        if (termActive) return
+        termRemote = remote
+        termLines.clear()
+        termFeeder = AnsiStreamParser.Feeder()
+        if (remote) {
+            viewModelScope.launch {
+                try {
+                    termId = api.termNew()
+                    termActive = true
+                    addTermText("▸ PTY do axiond — bash de verdade no aparelho\r\n")
+                    termSrc = api.termStream(
+                        termId!!,
+                        object : AxionApi.SseCallbacks {
+                            override fun onEvent(type: String, data: JSONObject) = main {
+                                if (type == "out") addTermText(data.optString("text"))
+                            }
+
+                            override fun onFailure(message: String) = main {
+                                termActive = false
+                                addTermText("\r\n✗ stream do PTY caiu: $message\r\n")
+                            }
+
+                            override fun onClosed() = main {
+                                if (termActive && termRemote) {
+                                    termActive = false
+                                    addTermText("\r\n✗ o PTY fechou (daemon reiniciou?)\r\n")
+                                }
+                            }
+                        },
+                    )
+                } catch (e: Exception) {
+                    showToast("PTY remoto falhou (${e.message ?: "?"}) — use o local")
+                    termRemote = false
+                }
+            }
+        } else {
+            val shell = LocalShell { line -> main { addTermLine(line) } }
+            termShell = shell
+            viewModelScope.launch {
+                termActive = shell.start()
+                if (termActive) {
+                    addTermText("▸ sh local (sandbox do app — offline de boa)\r\n")
+                } else {
+                    showToast("não consegui abrir o sh local")
+                }
+            }
+        }
+    }
+
+    private fun addTermText(raw: String) {
+        termFeeder.feed(raw).forEach(::addTermLine)
+    }
+
+    private fun addTermLine(line: AnsiStreamParser.TLine) {
+        termLines.add(line)
+        if (termLines.size > 600) termLines.removeAt(0) // janela deslizante
+    }
+
+    fun termSend(cmd: String) {
+        if (cmd.isBlank()) return
+        if (termRemote) {
+            val id = termId ?: return
+            viewModelScope.launch(Dispatchers.IO) {
+                try {
+                    api.termInput(id, cmd + "\n")
+                } catch (e: Exception) {
+                    main { showToast("input do PTY falhou") }
+                }
+            }
+        } else {
+            viewModelScope.launch { termShell?.write(cmd + "\n") }
+        }
+    }
+
+    fun termCtrlC() {
+        if (termRemote) {
+            val id = termId ?: return
+            viewModelScope.launch(Dispatchers.IO) {
+                try {
+                    api.termInput(id, "\u0003")
+                } catch (e: Exception) {
+                }
+            }
+        } else {
+            viewModelScope.launch { termShell?.write("\u0003") }
+        }
+    }
+
+    fun termClear() {
+        termLines.clear()
+    }
+
+    fun termStop() {
+        termSrc?.cancel()
+        termSrc = null
+        termShell?.stop()
+        termShell = null
+        termActive = false
     }
 
     // ---- daemon ----
@@ -485,6 +700,19 @@ class AxionViewModel(app: Application) : AndroidViewModel(app) {
 
     fun setGlassOverride(v: Boolean?) {
         viewModelScope.launch { store.setGlassOverride(v); cloud.push() }
+    }
+
+    /** v2.1 — Live Blur / Code Design / Tools: LOCAIS (não vão pro blob do site) */
+    fun setLiveBlur(cfg: LiveBlurConfig) {
+        viewModelScope.launch { store.setLiveBlur(cfg) }
+    }
+
+    fun setCodeDesign(id: String) {
+        viewModelScope.launch { store.setCodeDesign(id) }
+    }
+
+    fun setTools(t: ToolsState) {
+        viewModelScope.launch { store.setTools(t) }
     }
 
     fun setGen(gen: GenPrefs) {
@@ -535,6 +763,26 @@ class AxionViewModel(app: Application) : AndroidViewModel(app) {
         chatStream?.cancel()
         healthJob?.cancel()
         daemon.cancel()
+        termStop()
         super.onCleared()
+    }
+
+    companion object {
+        /** Mensagem de retomada: o modelo continua EXATAMENTE de onde cortou. */
+        private const val RESUME_PROMPT =
+            "[SISTEMA] A conexão caiu no meio da sua resposta. Continue EXATAMENTE de onde parou: " +
+                "não repita nada já escrito, não cumprimente de novo, apenas continue a resposta " +
+                "do ponto exato em que cortou."
+
+        /** Queda de transporte (não erro do servidor) → candidata a retomada. */
+        private fun isStreamDrop(msg: String): Boolean {
+            val m = msg.lowercase()
+            val drop = listOf(
+                "unexpected end of stream", "conexão caiu", "stream", "reset",
+                "timeout", "timed out", "eof", "econn", "broken pipe", "falhou",
+            ).any { m.contains(it) }
+            val server = m.contains("http 4") || m.contains("http 5")
+            return drop && !server
+        }
     }
 }

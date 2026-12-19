@@ -48,6 +48,33 @@ data class SessionRow(val id: String, val title: String, val mode: String) {
 data class Source(val title: String, val url: String, val snippet: String)
 data class Usage(val prompt: Int, val generated: Int, val ms: Long)
 
+/** v2.1 — bloco de comando executado (evento "cmd" do axiond: RUN: do modo code) */
+data class CmdBlock(
+    val cmd: String,
+    val out: String,
+    val err: String,
+    val code: Int?,
+    val blocked: Boolean,
+    val why: String,
+) {
+    companion object {
+        fun from(j: JSONObject) = CmdBlock(
+            cmd = j.optString("cmd"),
+            out = j.optString("out"),
+            err = j.optString("err"),
+            code = if (j.isNull("code") || !j.has("code")) null else j.optInt("code"),
+            blocked = j.optBoolean("blocked", false),
+            why = j.optString("why"),
+        )
+    }
+}
+
+/** v2.1 — aprovação pendente de comando (o axiond espera o ✓/✗ do usuário) */
+data class PendingApproval(
+    val id: String,
+    val commands: List<String>,
+)
+
 data class ChatMsg(
     val role: String,
     val content: String,
@@ -56,6 +83,10 @@ data class ChatMsg(
     val sources: List<Source> = emptyList(),
     val usage: Usage? = null,
     val model: String = "",
+    /** v2.1 — comandos RUN: executados nesta resposta (modo code) */
+    val cmds: List<CmdBlock> = emptyList(),
+    /** v2.1 — a resposta foi retomada automaticamente (⤾) após queda de stream */
+    val resumed: Boolean = false,
 ) {
     companion object {
         fun from(j: JSONObject) = ChatMsg(

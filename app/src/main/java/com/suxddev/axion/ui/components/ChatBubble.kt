@@ -1,6 +1,7 @@
 package com.suxddev.axion.ui.components
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -12,6 +13,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.ExpandLess
 import androidx.compose.material.icons.filled.ExpandMore
@@ -26,6 +28,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.foundation.Canvas
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.text.AnnotatedString
@@ -37,6 +41,10 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.suxddev.axion.api.ChatMsg
 import com.suxddev.axion.theme.LocalSkinSpec
+import com.suxddev.axion.theme.SkinSpec
+import com.suxddev.axion.theme.AssistantMark
+import com.suxddev.axion.theme.JetBrainsMono
+import com.suxddev.axion.theme.rememberStreamingCursorAlpha
 
 /**
  * Mensagem de chat — como os apps reais fazem (v2.0):
@@ -50,7 +58,7 @@ import com.suxddev.axion.theme.LocalSkinSpec
  *  · actions row: copiar (clipboard de verdade) + stats discretos.
  */
 @Composable
-fun ChatBubble(msg: ChatMsg, groupedWithPrev: Boolean = false) {
+fun ChatBubble(msg: ChatMsg, groupedWithPrev: Boolean = false, streaming: Boolean = false) {
     val isUser = msg.role == "user"
     val c = MaterialTheme.colorScheme
     val spec = LocalSkinSpec.current
@@ -74,7 +82,7 @@ fun ChatBubble(msg: ChatMsg, groupedWithPrev: Boolean = false) {
             }
             val onBubble = if (spec.traits.neutralUserBubble) c.onSurface else c.onPrimary
             BoxWithConstraints(Modifier.fillMaxWidth()) {
-                val maxBubbleWidth = maxWidth * 0.84f
+                val maxBubbleWidth = maxWidth * spec.traits.userMaxWidth.coerceIn(0.5f, 0.95f)
                 Column(
                     Modifier
                         .widthIn(max = maxBubbleWidth)
@@ -98,12 +106,21 @@ fun ChatBubble(msg: ChatMsg, groupedWithPrev: Boolean = false) {
                 }
             }
         } else {
-            // ---- resposta do assistente: texto solto, sem contêiner ----
+            // ---- resposta do assistente: texto solto, com a MARCA da skin acima ----
             Column(
                 Modifier
                     .fillMaxWidth()
                     .padding(top = if (groupedWithPrev) 2.dp else 0.dp),
             ) {
+                if (!groupedWithPrev) AssistantMarkBadge(spec)
+                if (msg.resumed) {
+                    Text(
+                        "⤾ stream retomado — a conexão caiu e o app continuou sozinho",
+                        style = TextStyle(fontSize = 11.sp),
+                        color = c.onSurfaceVariant,
+                        modifier = Modifier.padding(bottom = 2.dp),
+                    )
+                }
                 // raciocínio recolhível (think) — acima da resposta, discreto
                 if (msg.reasoning.isNotBlank()) {
                     var open by remember { mutableStateOf(false) }
@@ -137,13 +154,62 @@ fun ChatBubble(msg: ChatMsg, groupedWithPrev: Boolean = false) {
                     }
                 }
 
-                // corpo da resposta: fonte da skin (serif no Crail, como o Claude)
+                // corpo da resposta: fonte da skin (serif no Crail, mono no Zcode)
                 if (msg.content.isNotBlank() || !msg.done) {
                     Text(
-                        text = msg.content.ifBlank { "…" },
+                        text = msg.content.ifBlank { "…" } + if (streaming) " ▌" else "",
                         style = MaterialTheme.typography.bodyLarge.copy(fontFamily = spec.traits.assistantFont),
                         color = c.onSurface,
                     )
+                }
+
+                // v2.1 — comandos RUN: executados (modo work/code): painel mono
+                if (msg.cmds.isNotEmpty()) {
+                    Column(
+                        Modifier.padding(top = 8.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        msg.cmds.forEach { cmd ->
+                            Column(
+                                Modifier
+                                    .fillMaxWidth()
+                                    .clip(RoundedCornerShape(10.dp))
+                                    .background(c.surfaceContainerLowest)
+                                    .border(1.dp, c.outlineVariant.copy(alpha = 0.6f), RoundedCornerShape(10.dp))
+                                    .padding(10.dp),
+                            ) {
+                                Text(
+                                    "$ ${cmd.cmd}",
+                                    style = TextStyle(fontFamily = JetBrainsMono, fontSize = 12.sp, fontWeight = FontWeight.Bold),
+                                    color = if (cmd.blocked) c.error else c.primary,
+                                )
+                                if (cmd.blocked && cmd.why.isNotBlank()) {
+                                    Text("⊘ ${cmd.why}", style = TextStyle(fontFamily = JetBrainsMono, fontSize = 11.sp), color = c.error)
+                                }
+                                if (cmd.out.isNotBlank()) {
+                                    Text(
+                                        cmd.out.trim(),
+                                        style = TextStyle(fontFamily = JetBrainsMono, fontSize = 11.sp, lineHeight = 15.sp),
+                                        color = c.onSurfaceVariant,
+                                    )
+                                }
+                                if (cmd.err.isNotBlank()) {
+                                    Text(
+                                        cmd.err.trim(),
+                                        style = TextStyle(fontFamily = JetBrainsMono, fontSize = 11.sp, lineHeight = 15.sp),
+                                        color = c.error,
+                                    )
+                                }
+                                cmd.code?.let { code ->
+                                    Text(
+                                        "exit $code",
+                                        style = TextStyle(fontFamily = JetBrainsMono, fontSize = 10.sp),
+                                        color = if (code == 0) c.primary else c.error,
+                                    )
+                                }
+                            }
+                        }
+                    }
                 }
 
                 // fontes da busca web
@@ -204,6 +270,72 @@ fun ChatBubble(msg: ChatMsg, groupedWithPrev: Boolean = false) {
                         }
                     }
                 }
+            }
+        }
+    }
+}
+
+
+/**
+ * Marca visual da skin acima da resposta — o jeito rápido de saber "em qual app
+ * você está" sem ler o header: ✻ (Claude) · ✦ (Gemini) · Z (Z.ai) · >_ (ZCode).
+ */
+@Composable
+private fun AssistantMarkBadge(spec: SkinSpec) {
+    if (spec.traits.assistantMark == AssistantMark.NONE) return
+    val c = MaterialTheme.colorScheme
+    val tint = spec.traits.brandGradient.firstOrNull() ?: c.primary
+    when (spec.traits.assistantMark) {
+        AssistantMark.NONE -> {}
+        AssistantMark.SPARK -> Row(
+            Modifier.padding(bottom = 4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Icon(
+                Icons.Filled.AutoAwesome,
+                contentDescription = null,
+                tint = tint,
+                modifier = Modifier.size(14.dp),
+            )
+        }
+        AssistantMark.LOGO_Z -> Text(
+            "Z",
+            style = TextStyle(fontWeight = FontWeight.Bold, fontSize = 14.sp).copy(
+                brush = androidx.compose.ui.graphics.Brush.linearGradient(spec.traits.brandGradient),
+            ),
+            modifier = Modifier.padding(bottom = 2.dp),
+        )
+        AssistantMark.TERMINAL -> Row(
+            Modifier.padding(bottom = 4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                ">_",
+                style = TextStyle(fontFamily = JetBrainsMono, fontWeight = FontWeight.Bold, fontSize = 12.sp),
+                color = tint,
+            )
+        }
+        AssistantMark.STARBURST -> Canvas(
+            Modifier
+                .padding(bottom = 5.dp)
+                .size(13.dp),
+        ) {
+            // ✻ do Claude desenhado à mão: 3 traços cruzados (asterisco orgânico)
+            val stroke = 2.2.dp.toPx()
+            val r = size.minDimension / 2f
+            for (deg in listOf(0f, 60f, 120f)) {
+                val rad = Math.toRadians(deg.toDouble())
+                val x1 = (center.x - kotlin.math.cos(rad) * r).toFloat()
+                val y1 = (center.y - kotlin.math.sin(rad) * r).toFloat()
+                val x2 = (center.x + kotlin.math.cos(rad) * r).toFloat()
+                val y2 = (center.y + kotlin.math.sin(rad) * r).toFloat()
+                drawLine(
+                    color = tint,
+                    start = Offset(x1, y1),
+                    end = Offset(x2, y2),
+                    strokeWidth = stroke,
+                    cap = androidx.compose.ui.graphics.StrokeCap.Round,
+                )
             }
         }
     }

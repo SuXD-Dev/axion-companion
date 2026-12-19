@@ -61,6 +61,9 @@ import com.suxddev.axion.theme.GlassSurface
 import com.suxddev.axion.theme.MonetMode
 import com.suxddev.axion.theme.SendStyle
 import com.suxddev.axion.theme.Skin
+import com.suxddev.axion.theme.LiveBlurStyle
+import com.suxddev.axion.theme.CodeDesign
+import com.suxddev.axion.theme.codeDesignSpec
 import com.suxddev.axion.theme.parseHex
 import com.suxddev.axion.theme.skinSpec
 import com.suxddev.axion.vm.AxionViewModel
@@ -238,6 +241,101 @@ fun SettingsScreen(vm: AxionViewModel, onBack: () -> Unit) {
                         style = MaterialTheme.typography.bodySmall,
                         color = c.onSurfaceVariant,
                     )
+                }
+            }
+
+            // ---- LIVE BLUR (v2.1) — o blur OneUI no streaming ----
+            item {
+                var lb by remember(s.liveBlur) { mutableStateOf(s.liveBlur) }
+                SettingsCard(
+                    title = "Live Blur — OneUI",
+                    subtitle = "enquanto a resposta gera, o blur VIVO aplica sem parar no histórico " +
+                        "(RenderEffect real — Android 12+). Respirando/pulso = anima o raio; foco = spotlight fixo",
+                ) {
+                    GenSwitch("live blur ativado", lb.enabled) { lb = lb.copy(enabled = it); vm.setLiveBlur(lb) }
+                    if (lb.enabled) {
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            LiveBlurStyle.entries.forEach { st ->
+                                FilterChip(
+                                    selected = lb.style == st,
+                                    onClick = { lb = lb.copy(style = st); vm.setLiveBlur(lb) },
+                                    label = { Text(st.label) },
+                                    shape = CircleShape,
+                                )
+                            }
+                        }
+                        Text(
+                            "intensidade: %.0f%%".format(lb.intensity * 100),
+                            style = MaterialTheme.typography.bodySmall,
+                        )
+                        Slider(
+                            value = lb.intensity,
+                            onValueChange = { lb = lb.copy(intensity = it) },
+                            onValueChangeFinished = { vm.setLiveBlur(lb) },
+                            valueRange = 0f..1f,
+                        )
+                        Text("velocidade: %.2fx".format(lb.speed), style = MaterialTheme.typography.bodySmall)
+                        Slider(
+                            value = lb.speed,
+                            onValueChange = { lb = lb.copy(speed = it) },
+                            onValueChangeFinished = { vm.setLiveBlur(lb) },
+                            valueRange = 0.25f..2f,
+                        )
+                    }
+                }
+            }
+
+            // ---- MODO CODE (v2.1) — o design do canvas ----
+            item {
+                SettingsCard(
+                    title = "Modo Code — design",
+                    subtitle = "o canvas de código com a cara dos coding agents: Codex, Claude Code, " +
+                        "Claude Desktop, Qwen Code, Qwen Coder — mono JetBrains e painéis de cada produto",
+                ) {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        CodeDesign.entries.forEach { cd ->
+                            val sel = cd.id == s.codeDesign
+                            val d = remember(cd) { codeDesignSpec(cd) }
+                            GlassSurface(
+                                Modifier
+                                    .fillMaxWidth()
+                                    .clickable(onClick = { vm.setCodeDesign(cd.id) }),
+                                shape = MaterialTheme.shapes.medium,
+                                solid = true,
+                                tint = if (sel) c.primaryContainer else c.surface,
+                            ) {
+                                Row(
+                                    Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    Box(
+                                        Modifier
+                                            .size(12.dp)
+                                            .clip(CircleShape)
+                                            .background(d.accent),
+                                    )
+                                    Spacer(Modifier.width(10.dp))
+                                    Column(Modifier.weight(1f)) {
+                                        Text(
+                                            cd.label,
+                                            style = MaterialTheme.typography.titleSmall,
+                                            color = if (sel) c.onPrimaryContainer else c.onSurface,
+                                        )
+                                        Text(
+                                            d.header,
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = c.onSurfaceVariant,
+                                        )
+                                    }
+                                    Text(
+                                        "↺ ${cd.inspiradoEm}",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = c.onSurfaceVariant,
+                                    )
+                                }
+                            }
+                        }
+                    }
                 }
             }
 
@@ -486,7 +584,11 @@ private fun GenSwitch(label: String, checked: Boolean, onChange: (Boolean) -> Un
 
 private fun skinDescriptor(skin: Skin): String = when (skin) {
     Skin.OPEN -> "grafite escuro · enviar branco · resposta solta — dark segue o sistema"
-    Skin.CRAIL -> "marfim quente + terracota · respostas em serif — dark segue o sistema"
-    Skin.SPARK -> "preto azulado · gradiente ✦ no enviar · springs — dark segue o sistema"
+    Skin.CRAIL -> "marfim quente + terracota · respostas em serif com marca ✻ — dark segue o sistema"
+    Skin.SPARK -> "preto azulado · gradiente ✦ no wordmark · springs — dark segue o sistema"
+    Skin.KIMI -> "azul #007CFF + ciano · brand book Moonshot — dark segue o sistema"
+    Skin.QWEN -> "violeta #615CED · enviar em gradiente roxo — dark segue o sistema"
+    Skin.ZAI -> "azul #1F8AFF sobre quase-preto · marca Z · dark-first (o z.ai nasceu escuro)"
+    Skin.ZCODE -> "o harness da Z.ai: mono JetBrains, painéis com borda, IDE de bolso"
     Skin.AXION -> "azul/violeta sobre #0a0d14 · orbes + vidro · dark-first sempre"
 }

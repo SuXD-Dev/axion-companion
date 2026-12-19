@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
@@ -26,6 +27,10 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Send
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Code
+import androidx.compose.material.icons.filled.Extension
+import androidx.compose.material.icons.filled.Terminal
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.ArrowUpward
 import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.Close
@@ -58,6 +63,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.CubicBezierEasing
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Canvas
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -70,6 +80,8 @@ import com.suxddev.axion.theme.LocalSkinSpec
 import com.suxddev.axion.theme.SendGlyph
 import com.suxddev.axion.theme.SendStyle
 import com.suxddev.axion.theme.Skin
+import com.suxddev.axion.theme.LiveBlurContainer
+import com.suxddev.axion.theme.rememberStreamingCursorAlpha
 import com.suxddev.axion.theme.SkinSpec
 import com.suxddev.axion.ui.components.ChatBubble
 import com.suxddev.axion.ui.components.ModeChips
@@ -195,6 +207,15 @@ fun ChatScreen(vm: AxionViewModel, onNavigate: (Screen) -> Unit) {
                         Text("Axion", style = MaterialTheme.typography.titleLarge)
                     },
                     actions = {
+                        IconButton(onClick = { onNavigate(Screen.CODE) }) {
+                            Icon(Icons.Filled.Code, contentDescription = "modo code")
+                        }
+                        IconButton(onClick = { onNavigate(Screen.TERMINAL) }) {
+                            Icon(Icons.Filled.Terminal, contentDescription = "terminal")
+                        }
+                        IconButton(onClick = { onNavigate(Screen.TOOLS) }) {
+                            Icon(Icons.Filled.Extension, contentDescription = "ferramentas")
+                        }
                         IconButton(onClick = { onNavigate(Screen.HEALTH) }) {
                             Icon(Icons.Filled.Info, contentDescription = "saúde do daemon")
                         }
@@ -233,6 +254,14 @@ fun ChatScreen(vm: AxionViewModel, onNavigate: (Screen) -> Unit) {
                             }
                         }
                     }
+                    vm.streamNote?.let { note ->
+                        Text(
+                            note,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = c.primary,
+                            modifier = Modifier.padding(horizontal = 22.dp, vertical = 2.dp),
+                        )
+                    }
                     Composer(vm = vm, spec = spec)
                 }
             },
@@ -246,13 +275,26 @@ fun ChatScreen(vm: AxionViewModel, onNavigate: (Screen) -> Unit) {
                         onSuggestion = { vm.input = it },
                     )
                 } else {
-                    LazyColumn(state = listState, modifier = Modifier.fillMaxSize()) {
-                        itemsIndexed(vm.msgs) { i, msg ->
-                            val prev = if (i > 0) vm.msgs[i - 1] else null
-                            val grouped = prev != null && prev.role == msg.role
-                            Column(Modifier.padding(vertical = spec.traits.itemVerticalPadding / 2)) {
-                                ChatBubble(msg, groupedWithPrev = grouped)
+                    // v2.1 — LIVE BLUR OneUI: enquanto a resposta gera, o histórico ATRÁS
+                    // desfoca no estilo escolhido (respirando/pulso/foco) — sem parar.
+                    LiveBlurContainer(
+                        streaming = vm.streaming,
+                        cfg = vm.settings.liveBlur,
+                        modifier = Modifier.fillMaxSize(),
+                    ) {
+                        LazyColumn(state = listState, modifier = Modifier.fillMaxSize()) {
+                            itemsIndexed(vm.msgs) { i, msg ->
+                                val prev = if (i > 0) vm.msgs[i - 1] else null
+                                val grouped = prev != null && prev.role == msg.role
+                                Column(
+                                    Modifier
+                                        .animateItem()
+                                        .padding(vertical = spec.traits.itemVerticalPadding / 2),
+                                ) {
+                                    ChatBubble(msg, groupedWithPrev = grouped, streaming = vm.streaming && i == vm.msgs.lastIndex)
+                                }
                             }
+                            item { Spacer(Modifier.height(6.dp)) }
                         }
                     }
                 }
@@ -265,6 +307,38 @@ fun ChatScreen(vm: AxionViewModel, onNavigate: (Screen) -> Unit) {
  * Composer: pill com chips de modo, campo inline (sem caixa dentro de caixa) e
  * botão de enviar/parar — cada skin desenha o botão do seu jeito.
  */
+/**
+ * BURST de partículas no envio (v2.1 — "animações caras"): 16 faíscas nas
+ * cores do gradiente da skin explodem do botão e somem. Canvas puro, 600ms.
+ */
+@Composable
+private fun SendBurst(trigger: Int, colors: List<Color>, modifier: Modifier = Modifier) {
+    val progress = remember { Animatable(1f) }
+    LaunchedEffect(trigger) {
+        if (trigger > 0) {
+            progress.snapTo(0f)
+            progress.animateTo(1f, tween(650, easing = CubicBezierEasing(0.1f, 0.9f, 0.2f, 1f)))
+        }
+    }
+    if (colors.isEmpty()) return
+    Canvas(modifier) {
+        val p = progress.value
+        if (p <= 0f || p >= 1f) return@Canvas
+        val rnd = kotlin.random.Random(trigger)
+        val n = 16
+        for (i in 0 until n) {
+            val ang = (rnd.nextFloat() * 2f * Math.PI).toFloat()
+            val dist = size.minDimension * (0.2f + rnd.nextFloat() * 0.6f) * p
+            val r = (3.5f + rnd.nextFloat() * 3f) * (1f - p)
+            drawCircle(
+                color = colors[i % colors.size].copy(alpha = (1f - p) * 0.9f),
+                radius = r,
+                center = Offset(center.x + kotlin.math.cos(ang) * dist, center.y + kotlin.math.sin(ang) * dist),
+            )
+        }
+    }
+}
+
 @Composable
 private fun Composer(vm: AxionViewModel, spec: SkinSpec) {
     val c = MaterialTheme.colorScheme
@@ -272,6 +346,7 @@ private fun Composer(vm: AxionViewModel, spec: SkinSpec) {
     // vidro no composer = exatamente o que o toggle diz (GlassSurface cuida do fallback)
     val glass = LocalGlassEnabled.current
 
+    var burstTrigger by remember { mutableStateOf(0) }
     val field: @Composable () -> Unit = {
         Column(Modifier.padding(horizontal = 16.dp, vertical = 12.dp)) {
             Row(
@@ -320,7 +395,14 @@ private fun Composer(vm: AxionViewModel, spec: SkinSpec) {
                         onClick = { vm.stopGen() },
                     )
                 } else {
-                    SendButton(enabled = vm.input.isNotBlank(), spec = spec, onClick = { vm.send() })
+                    Box {
+                        SendBurst(
+                            trigger = burstTrigger,
+                            colors = spec.traits.brandGradient.ifEmpty { listOf(c.primary) },
+                            modifier = Modifier.size(42.dp),
+                        )
+                        SendButton(enabled = vm.input.isNotBlank(), spec = spec, onClick = { burstTrigger++; vm.send() })
+                    }
                 }
             }
         }
@@ -403,6 +485,7 @@ private fun SendButton(enabled: Boolean, spec: SkinSpec, onClick: () -> Unit) {
         SendGlyph.UP -> Icons.Filled.ArrowUpward
         SendGlyph.SPARKLE -> Icons.Filled.AutoAwesome
         SendGlyph.SEND -> Icons.AutoMirrored.Filled.Send
+        SendGlyph.CHEVRON -> Icons.AutoMirrored.Filled.KeyboardArrowRight
     }
     if (!enabled) {
         SendSurface(
@@ -500,6 +583,57 @@ private fun EmptyState(name: String, online: Boolean?, spec: SkinSpec, onSuggest
                     textAlign = TextAlign.Center,
                 )
             }
+            Skin.KIMI -> {
+                Text(
+                    "Oi${if (name.isNotBlank()) ", $name" else ""}",
+                    style = MaterialTheme.typography.headlineMedium,
+                    color = c.onSurface,
+                )
+                Text(
+                    "curioso como você — pergunta qualquer coisa",
+                    style = MaterialTheme.typography.bodyLarge,
+                    color = c.onSurfaceVariant,
+                    modifier = Modifier.padding(top = 8.dp),
+                )
+            }
+            Skin.QWEN -> {
+                Text(
+                    "E aí${if (name.isNotBlank()) ", $name" else ""}",
+                    style = MaterialTheme.typography.headlineMedium.copy(
+                        brush = Brush.linearGradient(spec.traits.brandGradient),
+                    ),
+                    color = c.onSurface,
+                )
+                Text(
+                    "bora criar algo?",
+                    style = MaterialTheme.typography.bodyLarge,
+                    color = c.onSurfaceVariant,
+                    modifier = Modifier.padding(top = 8.dp),
+                )
+            }
+            Skin.ZAI -> {
+                Text(
+                    "z.ai",
+                    style = MaterialTheme.typography.displaySmall.copy(
+                        brush = Brush.linearGradient(spec.traits.brandGradient),
+                    ),
+                )
+                Text(
+                    "GLM, pensamento local, respostas diretas",
+                    style = MaterialTheme.typography.bodyLarge,
+                    color = c.onSurfaceVariant,
+                    modifier = Modifier.padding(top = 8.dp),
+                )
+            }
+            Skin.ZCODE -> {
+                Text("> axion --help", style = MaterialTheme.typography.headlineMedium, color = c.onSurface)
+                Text(
+                    "harness de código: planeja, escreve, roda, revisa",
+                    style = MaterialTheme.typography.bodyLarge,
+                    color = c.onSurfaceVariant,
+                    modifier = Modifier.padding(top = 8.dp),
+                )
+            }
             Skin.AXION -> {
                 Text("Axion", style = MaterialTheme.typography.displaySmall, color = c.primary)
                 Text(
@@ -526,6 +660,10 @@ private fun EmptyState(name: String, online: Boolean?, spec: SkinSpec, onSuggest
                 Skin.OPEN -> listOf("me explica", "escreve um e-mail", "resume um texto", "ideias de projeto")
                 Skin.CRAIL -> listOf("bora conversar", "me ajuda a escrever", "resume isso", "pensa comigo")
                 Skin.SPARK -> listOf("algo novo pra hoje", "brainstorm comigo", "explica fácil", "planeja minha semana")
+                Skin.KIMI -> listOf("pesquisa fundo pra mim", "resume esse PDF", "ideias novas", "me ensina algo")
+                Skin.QWEN -> listOf("cria um site", "escreve um script", "resume um doc", "bora codar")
+                Skin.ZAI -> listOf("escreve código", "explica um bug", "resume um artigo", "planeja comigo")
+                Skin.ZCODE -> listOf("builda o projeto", "corrige esse teste", "refatora isso", "code review")
                 Skin.AXION -> emptyList()
             }
             if (spec.skin == Skin.OPEN) {

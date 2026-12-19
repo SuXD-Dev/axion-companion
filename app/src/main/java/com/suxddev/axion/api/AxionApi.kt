@@ -277,6 +277,46 @@ class AxionApi(
     }
 
     /**
+     * POST /api/step (v2.1) — aprova/nega o RUN: pendente do modo code.
+     * Resposta é SSE: eventos cmd (saída de cada comando) + o turno que segue.
+     */
+    fun step(
+        sessionId: String,
+        cmdId: String,
+        approved: Boolean,
+        gen: GenPrefs,
+        persona: Persona,
+        userName: String,
+        cb: SseCallbacks,
+    ): EventSource {
+        val body = JSONObject()
+            .put("session_id", sessionId)
+            .put("cmd_id", cmdId)
+            .put("approved", approved)
+            .put("mode", "code")
+            .put("temp", gen.temp.toDouble())
+            .put("max_tokens", gen.maxTok)
+            .put("auto", gen.auto)
+            .put("model", gen.model)
+            .put("web", gen.web)
+            .put("think", if (gen.noThink) false else gen.think)
+            .put(
+                "persona",
+                JSONObject()
+                    .put("assistant", persona.axName.ifBlank { "Axion" })
+                    .put("user", persona.youName.ifBlank { userName })
+                    .put("instructions", persona.instructions),
+            )
+            .toString()
+        val req = request("/api/step")
+            .header("Content-Type", "application/json")
+            .header("Connection", "close")
+            .post(body.toRequestBody(json))
+            .build()
+        return openSse(req, cb)
+    }
+
+    /**
      * GET /api/term/stream?id=... — saída do PTY (daemon --run/--stop).
      * GET é idempotente: se a conexão cair SEM NENHUM evento (keep-alive morto
      * antes do primeiro frame), reabrimos 1 vez com o listener original. Se cair
