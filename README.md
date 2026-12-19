@@ -7,7 +7,7 @@
 Kotlin · Jetpack Compose · Material 3 · minSdk 31 (Android 12) · targetSdk 36
 
 [![Android CI](https://github.com/SuXD-Dev/axion-companion/actions/workflows/android.yml/badge.svg)](https://github.com/SuXD-Dev/axion-companion/actions/workflows/android.yml)
-[![Release](https://img.shields.io/badge/release-v2.1.0-blue)](https://github.com/SuXD-Dev/axion-companion/releases)
+[![Release](https://img.shields.io/badge/release-v2.1.1-blue)](https://github.com/SuXD-Dev/axion-companion/releases)
 [![Licença das fontes](https://img.shields.io/badge/fontes-OFL-orange)](app/src/main/res/font)
 
 </div>
@@ -36,7 +36,7 @@ O Axion é sua IA pessoal que roda **no seu aparelho**: o daemon [`axiond`](http
 - **✨ Ícone novo + animações caras (v2.1)** — monograma Λ com gradiente COLD + spark; transições direcionais com spring hero, partículas no envio, `animateItem` na lista.
 - **🎨 Monet por cima** — recolore qualquer skin (`off` · dynamic color `system` · paleta `axion` extraída do wallpaper pela visão do daemon), **nunca** re-forma.
 - **🫧 Liquid Glass** — blur real de fundo (Haze) no chrome funcional; fallback flat automático em hardware fraco; nunca vidro sobre vidro.
-- **🩺 Painel de saúde + widget** — `/api/health` (versão, modelo, threads, ctx, OS, provedores, busy), widget Glance na home com cache honesto (cache velho ≠ online) e botão ↻.
+- **🩺 Painel de saúde + widget** — `/api/health` (versão, modelo, threads, ctx, OS, provedores, busy), widget clássico (RemoteViews) na home com cache honesto (cache velho ≠ online) e botão ↻.
 - **⏻ Controle do daemon** — sobe/para o `axiond` (`COLD.sh --run/--stop`) pelo terminal PTY real do servidor, com log ao vivo.
 - **🔄 Sync entre dispositivos** — `GET/PUT /api/prefs` no mesmo blob do site, com merge (nunca apaga prefs do site) e last-write-wins por timestamp.
 - **🔐 Token no cofre** — sessão de 30 dias criptografada com AES/GCM no AndroidKeyStore; nunca logado, nunca em backup.
@@ -53,14 +53,14 @@ app/src/main/java/com/suxddev/axion/
   theme/                   # skins (Open/Crail/Spark/Axion), Monet, paletas, Liquid Glass
   ui/                      # login, chat, saúde, ajustes + componentes
   daemon/                  # toggle do axiond via PTY real
-  widget/                  # widget Glance de saúde
+  widget/                  # widget de saúde (RemoteViews clássico)
 ```
 
 Documentação profunda (arquitetura, contrato com o daemon, regras do sistema visual, bugs conhecidos e roadmap) em **[CLAUDE.md](CLAUDE.md)** e [docs/CONTEXT.md](docs/CONTEXT.md).
 
 ## Build
 
-**GitHub Actions (recomendado)** — o workflow [Android CI](.github/workflows/android.yml) roda em todo push: instala o platform android-37.2, monta o APK debug e sobe como artifact `axion-companion-debug`, e ainda roda `testDebugUnitTest`. Também é possível disparar manualmente em *Actions → Android CI → Run workflow*.
+**GitHub Actions (recomendado)** — o workflow [Android CI](.github/workflows/android.yml) roda em todo push: instala o platform android-37.2, monta os APKs **debug e release** (mesma assinatura estável — instalar por cima do anterior sempre funciona, nunca mais precisa desinstalar), roda `testDebugUnitTest` e sobe tudo como artifact `axion-companion-v<versão>`. Também é possível disparar manualmente em *Actions → Android CI → Run workflow*.
 
 **Local** — JDK 17 + Android SDK 36:
 
@@ -90,7 +90,7 @@ O token de 30 dias fica no cofre (AES/GCM + AndroidKeyStore). Se o axiond estive
 ## Créditos
 
 - Servidor: **axiond** (C++17 + llama.cpp) — projeto [Axion](https://github.com/SuXD-Dev/Axion)
-- [Haze](https://github.com/chrisbanes/haze) (Apache 2.0) — blur real · Glance / Compose / OkHttp + okhttp-sse (Apache 2.0)
+- [Haze](https://github.com/chrisbanes/haze) (Apache 2.0) — blur real · Compose / OkHttp + okhttp-sse (Apache 2.0)
 - Fontes OFL embutidas em `res/font` (nada de CDN): Space Grotesk, Inter, Manrope, PT Serif
 
 **Axion · SuXD-Dev · [suxd@sm-a576b]**
