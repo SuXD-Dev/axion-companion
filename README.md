@@ -1,36 +1,46 @@
 <div align="center">
 
-# Axion Companion
+# AxionApp
 
 **Cliente Android nativo do axiond — sua IA pessoal rodando no seu próprio celular.**
 
 Kotlin · Jetpack Compose · Material 3 · minSdk 31 (Android 12) · targetSdk 36
 
 [![Android CI](https://github.com/SuXD-Dev/axion-companion/actions/workflows/android.yml/badge.svg)](https://github.com/SuXD-Dev/axion-companion/actions/workflows/android.yml)
-[![Release](https://img.shields.io/badge/release-v2.0.0-blue)](https://github.com/SuXD-Dev/axion-companion/releases)
+[![Release](https://img.shields.io/badge/release-v2.1.0-blue)](https://github.com/SuXD-Dev/axion-companion/releases)
 [![Licença das fontes](https://img.shields.io/badge/fontes-OFL-orange)](app/src/main/res/font)
 
 </div>
 
 ---
 
-O Axion é sua IA pessoal que roda **no seu aparelho**: o daemon [`axiond`](https://github.com/SuXD-Dev/Axion) (C++17 + llama.cpp) sobe no Termux e o Companion conversa com ele pela API local — streaming token a token, sem nuvem de terceiros (a menos que você mesmo configure chaves de provedores no daemon). Este app é **cliente puro**: não modifica o daemon nem o site, consome a mesma API pública que o site Next.js consome.
+O Axion é sua IA pessoal que roda **no seu aparelho**: o daemon [`axiond`](https://github.com/SuXD-Dev/Axion) (C++17 + llama.cpp) sobe no Termux e o AxionApp conversa com ele pela API local — streaming token a token, sem nuvem de terceiros (a menos que você mesmo configure chaves de provedores no daemon). Este app é **cliente puro**: não modifica o daemon nem o site, consome a mesma API pública que o site Next.js consome.
 
 ## Destaques
 
 - **💬 Chat com streaming real** — `POST /api/chat` via SSE: tokens em tempo real, `reasoning` (raciocínio) em linha recolhível separada, evento `erase` do AxionAI (a IA apaga e reescreve), fontes da busca web clicáveis, uso de tokens por resposta.
-- **🎨 4 skins completas (v2.0)** — cada uma é um design inteiro: paleta dark+light, formas, tipografia, estilo de bolha, composer e botão de enviar próprios, inspiradas nos apps reais de IA:
+- **🎨 8 skins completas (v2.1)** — cada uma é um design inteiro: paleta dark+light (hex conferidos nos brand books), formas, tipografia, marca da resposta, composer e botão de enviar próprios:
   - **Open** (ChatGPT): grafite `#212121`, verde `#10A37F`, enviar branco com ↑, resposta em texto solto;
-  - **Crail** (Claude): marfim `#F0EEE6` + terracota `#D97757`, respostas em **serif** (PT Serif, no espírito de Tiemos);
-  - **Spark** (Gemini): `#131314` chapado, enviar com gradiente azul→roxo→rosa e ✦, springs elásticos;
+  - **Crail** (Claude): marfim `#FAF9F5` + terracota `#D97757`, respostas em **serif** com a marca ✻ desenhada à mão;
+  - **Spark** (Gemini): `#131314` chapado, gradiente `#4285F4→#9B72CB→#D96570` no wordmark, marca ✦;
+  - **Kimi** (Moonshot): azul `#007CFF` + ciano `#00F6FF` — direto do brand book da Kimi;
+  - **Qwen** (Alibaba): violeta oficial `#615CED`, enviar em gradiente roxo;
+  - **Zai** (Z.ai · Zhipu): azul de marca `#1F8AFF` sobre quase-preto, dark-first, marca "Z";
+  - **Zcode** (ZCode · o harness da Z.ai): **mono JetBrains** em tudo, painéis com borda, IDE de bolso;
   - **Axion** (COLD EDITION): azul/violeta sobre `#0a0d14`, orbes no fundo, Liquid Glass, dark-first sempre.
+- **🫧 Live Blur OneUI (v2.1)** — enquanto a resposta gera, o blur **vivo** aplica sem parar no histórico (RenderEffect real, Android 12+): *respirando*, *pulso* ou *foco*, com intensidade e velocidade configuráveis.
+- **⌨️ Modo Code (v2.1)** — canvas de código com **5 designs** (Codex, Claude Code, Claude Desktop, Qwen Code, Qwen Coder — tudo mono JetBrains) e o protocolo `RUN:` de verdade: aprovação ✓/✗ antes do axiond rodar comando, saída `exit N` na resposta.
+- **🖥 Terminal (v2.1)** — bash na mão: **PTY do axiond** (mesmo motor do `/term` da web, saída ANSI colorida) ou `sh` local; `Ctrl+C`, parser ANSI incremental que engole escape cortado no meio.
+- **🔌 MCPs · Skills · Plugins (v2.1)** — as ativas entram no prompt de cada turno (`[FERRAMENTAS CONECTADAS]`); custom adicionável por seção.
+- **🩹 Auto-resume do stream (v2.1)** — caiu no meio da resposta? O app retoma **sozinho** do ponto exato (badge ⤾ na bolha), sem erro na sua cara. Par do axiond 1.0.1, que ganhou heartbeat SSE e blindagem de exceções.
+- **✨ Ícone novo + animações caras (v2.1)** — monograma Λ com gradiente COLD + spark; transições direcionais com spring hero, partículas no envio, `animateItem` na lista.
 - **🎨 Monet por cima** — recolore qualquer skin (`off` · dynamic color `system` · paleta `axion` extraída do wallpaper pela visão do daemon), **nunca** re-forma.
 - **🫧 Liquid Glass** — blur real de fundo (Haze) no chrome funcional; fallback flat automático em hardware fraco; nunca vidro sobre vidro.
 - **🩺 Painel de saúde + widget** — `/api/health` (versão, modelo, threads, ctx, OS, provedores, busy), widget Glance na home com cache honesto (cache velho ≠ online) e botão ↻.
 - **⏻ Controle do daemon** — sobe/para o `axiond` (`COLD.sh --run/--stop`) pelo terminal PTY real do servidor, com log ao vivo.
 - **🔄 Sync entre dispositivos** — `GET/PUT /api/prefs` no mesmo blob do site, com merge (nunca apaga prefs do site) e last-write-wins por timestamp.
 - **🔐 Token no cofre** — sessão de 30 dias criptografada com AES/GCM no AndroidKeyStore; nunca logado, nunca em backup.
-- **🧪 18 testes JVM** do contrato com o daemon (health, sessões, paleta por visão, parseHex, enums, glass por era) rodam no CI junto com o build.
+- **🧪 30 testes JVM** do contrato com o daemon (health, sessões, paleta por visão, parseHex, enums, glass por era) rodam no CI junto com o build.
 
 ## Estrutura
 

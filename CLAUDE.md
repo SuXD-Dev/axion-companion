@@ -1,10 +1,10 @@
-# CLAUDE.md — Axion Companion
+# CLAUDE.md — AxionApp
 
 Guia completo do aplicativo e do código, em um único arquivo. Se você (agente ou humano) vai tocar neste repo, leia isto primeiro; o histórico de decisões e bugs está em `docs/CONTEXT.md`.
 
 ## 1. O que é este app
 
-**Axion Companion** é o cliente Android nativo do **axiond** — o daemon da IA pessoal Axion que roda no próprio celular do usuário (Samsung Galaxy A57 5G, via Termux; ver repo [Axion](https://github.com/SuXD-Dev/Axion)). O daemon é C++17 + llama.cpp e expõe uma API HTTP local (porta padrão **3001**); o site Next.js e este app consomem a **mesma API pública**.
+**AxionApp** (antes Axion Companion) é o cliente Android nativo do **axiond** — o daemon da IA pessoal Axion que roda no próprio celular do usuário (Samsung Galaxy A57 5G, via Termux; ver repo [Axion](https://github.com/SuXD-Dev/Axion)). O daemon é C++17 + llama.cpp e expõe uma API HTTP local (porta padrão **3001**); o site Next.js e este app consomem a **mesma API pública**.
 
 Regras de projeto (invioláveis):
 

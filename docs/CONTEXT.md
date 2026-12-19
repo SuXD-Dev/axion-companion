@@ -1,8 +1,19 @@
-# CONTEXT — Axion Companion v1.1.1
+# CONTEXT — AxionApp v2.1.0
 
 > Para qualquer IA/pessoa que continue este trabalho. Registra decisões, o que NÃO foi
 > verificado e pendências. Versão do app mora em UM lugar: `app/build.gradle.kts` (`versionName`).
 > 
+> **v2.1.0 — EXPRESSIVE**: 8 skins (novas: KIMI `#007CFF` brand book Moonshot, QWEN `#615CED`
+> oficial, ZAI `#1F8AFF` dark-first, ZCODE mono/harness), Live Blur OneUI (`theme/LiveBlur.kt`,
+> RenderEffect direto — minSdk 31), Modo Code com 5 designs (`theme/CodeDesign.kt`) + aprovação
+> `RUN:` via `POST /api/step`, Terminal (`terminal/TerminalSession.kt` — parser ANSI incremental
+> + LocalShell; remoto usa /api/term/*), Tools = MCPs/Skills/Plugins no prompt (DataStore local,
+> NÃO vai no blob do site), auto-resume do stream (1 retomada silenciosa por turno, badge ⤾),
+> ícone novo (monograma Λ), partículas no envio, `SkinTraits.assistantMark` + `userMaxWidth`.
+> **axiond 1.0.1** (repo Axion): heartbeat SSE `: hb` + mutex de write, Connection: close honesto,
+> close_grace (FIN+dreno), try/catch que impede daemon-morre-por-exceção, TCP keepalive/NODELAY;
+> `COLD.sh` virou `start.sh` com `--app` (App Only, sem site) + wake-lock.
+>
 > **v2.0.0 — sistema de SKINS**: EraPreset foi substituído por `Skin` (OPEN/CRAIL/SPARK/AXION).
 > Referências de design extraídas dos apps reais (ChatGPT `#212121`/`#10A37F`, Claude
 > `#F0EEE6`/`#D97757` + respostas serif, Gemini `#131314` + gradiente no enviar), levemente
