@@ -347,11 +347,12 @@ class ContractTest {
     @Test
     fun ansiParserEngoleEscapeCortadoNoMeio() {
         val f = AnsiStreamParser.Feeder()
-        val esc = 27.toChar().toString()   // ESC real, construído em runtime
+        val esc = 27.toChar().toString()   // ESC em runtime — zero escape no source
+        val csi = 91.toChar().toString()  // o colchete também
         // primeira metade do escape numa chunk, resto na outra — não pode travar
-        val a = f.feed("ok" + esc + "[3")
+        val a = f.feed("ok" + esc + csi + "3")
         assertTrue(a.isEmpty())          // nenhuma linha fechou ainda
-        val b = f.feed("4mAZUL" + esc + "[0m fim\n")
+        val b = f.feed("4mAZUL" + esc + csi + "0m fim\n")
         assertEquals(1, b.size)
         val span = b[0].spans
         assertTrue(span.any { it.fg == 4 && it.text.contains("AZUL") })
@@ -362,7 +363,8 @@ class ContractTest {
     fun ansiParserEstiloAtravessaLinhas() {
         val f = AnsiStreamParser.Feeder()
         val esc = 27.toChar().toString()
-        val lines = f.feed(esc + "[31mvermelho 1\nlinha 2 ainda vermelha\n")
+        val csi = 91.toChar().toString()
+        val lines = f.feed(esc + csi + "31mvermelho 1\nlinha 2 ainda vermelha\n")
         assertEquals(2, lines.size)
         assertEquals(1, lines[1].spans.first().fg)   // o estilo seguiu pra linha 2
     }
