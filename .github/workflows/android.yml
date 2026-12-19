@@ -36,8 +36,8 @@ jobs:
       - name: Tornar gradlew executável
         run: chmod +x gradlew
 
-      - name: Build APK debug
-        run: ./gradlew assembleDebug --stacktrace
+      - name: Build APK debug + testes JVM do contrato
+        run: ./gradlew assembleDebug testDebugUnitTest --stacktrace
 
       - name: Upload APK
         uses: actions/upload-artifact@v4

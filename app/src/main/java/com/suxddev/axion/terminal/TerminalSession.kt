@@ -101,10 +101,15 @@ object AnsiStreamParser {
                     else -> i++
                 }
             }
-            // resto sem \n ainda: fica pendente como texto corrente da próxima linha
+            // resto sem \n: texto pendente vira span corrente; escape INCOMPLETO
+            // no fim do chunk fica no buffer esperando o resto (nunca vira texto)
             if (s.isNotEmpty()) {
-                push(s.toString())
-                s.setLength(0)
+                val escIdx = s.lastIndexOf('\u001B')
+                val cut = if (escIdx >= 0) escIdx else s.length
+                if (cut > 0) {
+                    push(s.substring(0, cut))
+                    s.delete(0, cut)
+                }
             }
             return out
         }
