@@ -1,7 +1,5 @@
 package com.suxddev.axion.theme
 
-import android.graphics.RenderEffect
-import android.graphics.Shader
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
@@ -14,7 +12,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.asComposeRenderEffect
+import androidx.compose.ui.graphics.BlurEffect
+import androidx.compose.ui.graphics.TileMode
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
@@ -102,9 +101,7 @@ fun Modifier.liveBlur(cfg: LiveBlurConfig, streaming: Boolean, phase: Float, den
     if (radius <= 0.01f) return this
     val radiusPx = with(density) { radius.dp.toPx() }
     return this.graphicsLayer {
-        renderEffect = RenderEffect
-            .createBlurEffect(radiusPx, radiusPx, null as Shader?, Shader.TileMode.CLAMP)
-            .asComposeRenderEffect()
+        renderEffect = BlurEffect(radiusPx, radiusPx, TileMode.Clamp)
     }
 }
 

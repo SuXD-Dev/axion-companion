@@ -123,7 +123,7 @@ object AnsiStreamParser {
                     n in 30..37 -> fg = n - 30
                     n == 39 -> fg = null
                     n in 90..97 -> fg = n - 90 + 8
-                    n in 40..47, n in 100..107 -> { /* bg: ignorado (o tema do app manda) */ }
+                    n in 40..47 || n in 100..107 -> { /* bg: ignorado (o tema do app manda) */ }
                 }
             }
         }
