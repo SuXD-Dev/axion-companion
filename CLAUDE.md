@@ -49,7 +49,7 @@ Réplica fiel de `axion-site/lib/api.ts`. Pontos que importam:
 - SSE callbacks: `onEvent(type, json)` com o mesmo tratamento de eventos do site (ver §5), `onFailure` que distingue cancelamento local ("Canceled" okhttp 4/5) de erro real, `onClosed`.
 
 ### `api/ApiModels.kt` (113) — o contrato, tipado
-`Health, SessionRow, ChatMsg, Sess, Source, Usage, PaletteResult, ApiException` — todos com `from(JSONObject)` tolerante (`optString` etc., nunca lança). Detalhe: `Sess.from` **descarta** mensagens `[SAÍDA DO TERMINAL]` (não viram bolha — mesma regra do site).
+`Health, SessionRow, ChatMsg, Sess, Source, Usage, PaletteResult, ApiException` — todos com `from(JSONObject)` tolerante (`optString` etc., nunca lança). Detalhe: `Sess.from` **descarta** mensagens do HARNESS via `isHarnessMessage()` — `[SAÍDA DO TERMINAL`, `[SKILL CARREGADO`, `[RESUMO DA CONVERSA`, `[RESULTADO DA BUSCA WEB` (não viram bolha — mesma regra do site). **O prefixo NÃO tem `]` depois de TERMINAL**: o axiond grava `[SAÍDA DO TERMINAL — rodou em …`; o filtro antigo comparava com `]` e nunca casava, e o dump do terminal aparecia como bolha do usuário (v2.2.1, nunca mais).
 
 ### `vm/AxionViewModel.kt` (540) — o cérebro
 - `Auth` enum: `CHECKING → OPEN | OK` (igual ao site). Boot: sem token → login; token + `/api/me` ok → dentro; **401 → limpa cofre e login**; qualquer outro erro (offline) → entra mesmo assim com estado offline.
