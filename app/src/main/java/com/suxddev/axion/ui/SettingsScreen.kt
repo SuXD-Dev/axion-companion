@@ -61,7 +61,7 @@ import com.suxddev.axion.theme.GlassSurface
 import com.suxddev.axion.theme.MonetMode
 import com.suxddev.axion.theme.SendStyle
 import com.suxddev.axion.theme.Skin
-import com.suxddev.axion.theme.LiveBlurStyle
+import com.suxddev.axion.theme.depthBlurRadiusDp
 import com.suxddev.axion.theme.CodeDesign
 import com.suxddev.axion.theme.codeDesignSpec
 import com.suxddev.axion.theme.parseHex
@@ -223,7 +223,7 @@ fun SettingsScreen(vm: AxionViewModel, onBack: () -> Unit) {
             item {
                 SettingsCard(
                     title = "Liquid Glass",
-                    subtitle = "blur real de fundo (Haze) no chrome — composer e toast. " +
+                    subtitle = "blur real de fundo (Haze/RenderEffect) no chrome — composer, toast e menu. " +
                         "Leitura (mensagens, cards) é sempre sólida. Padrão: só na skin Axion",
                 ) {
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -237,35 +237,27 @@ fun SettingsScreen(vm: AxionViewModel, onBack: () -> Unit) {
                         }
                     }
                     Text(
-                        "fallback automático sem blur em hardware fraco (flat, quase opaco)",
+                        "Android 12+ com GPU acelerada (Xclipse inclusa) — sem fallback " +
+                            "silencioso: ligado é blur de verdade",
                         style = MaterialTheme.typography.bodySmall,
                         color = c.onSurfaceVariant,
                     )
                 }
             }
 
-            // ---- LIVE BLUR (v2.1) — o blur OneUI no streaming ----
+            // ---- BLUR DE PROFUNDIDADE (v2.2) — o Live Blur OneUI de verdade ----
             item {
                 var lb by remember(s.liveBlur) { mutableStateOf(s.liveBlur) }
                 SettingsCard(
-                    title = "Live Blur — OneUI",
-                    subtitle = "enquanto a resposta gera, o blur VIVO aplica sem parar no histórico " +
-                        "(RenderEffect real — Android 12+). Respirando/pulso = anima o raio; foco = spotlight fixo",
+                    title = "Blur de profundidade — OneUI",
+                    subtitle = "o chat só desfoca quando algo está POR CIMA (menu de " +
+                        "conversas): focado = cristal, abriu = blur + dim. Nada de blur " +
+                        "durante a geração — a resposta se lê nítida",
                 ) {
-                    GenSwitch("live blur ativado", lb.enabled) { lb = lb.copy(enabled = it); vm.setLiveBlur(lb) }
+                    GenSwitch("blur de profundidade", lb.enabled) { lb = lb.copy(enabled = it); vm.setLiveBlur(lb) }
                     if (lb.enabled) {
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            LiveBlurStyle.entries.forEach { st ->
-                                FilterChip(
-                                    selected = lb.style == st,
-                                    onClick = { lb = lb.copy(style = st); vm.setLiveBlur(lb) },
-                                    label = { Text(st.label) },
-                                    shape = CircleShape,
-                                )
-                            }
-                        }
                         Text(
-                            "intensidade: %.0f%%".format(lb.intensity * 100),
+                            "raio: %.0f%% (~%.0f dp)".format(lb.intensity * 100, depthBlurRadiusDp(lb)),
                             style = MaterialTheme.typography.bodySmall,
                         )
                         Slider(
@@ -273,13 +265,6 @@ fun SettingsScreen(vm: AxionViewModel, onBack: () -> Unit) {
                             onValueChange = { lb = lb.copy(intensity = it) },
                             onValueChangeFinished = { vm.setLiveBlur(lb) },
                             valueRange = 0f..1f,
-                        )
-                        Text("velocidade: %.2fx".format(lb.speed), style = MaterialTheme.typography.bodySmall)
-                        Slider(
-                            value = lb.speed,
-                            onValueChange = { lb = lb.copy(speed = it) },
-                            onValueChangeFinished = { vm.setLiveBlur(lb) },
-                            valueRange = 0.25f..2f,
                         )
                     }
                 }

@@ -18,13 +18,14 @@ android {
         targetSdk = 36
 
         // Versão única do app: SÓ aqui. README e CONTEXT referenciam este valor.
-        // v2.1.2 — CRASH FIX: ConnectionPool(0, 0ns) viola o require do OkHttp 5
-        // (keepAliveDuration > 0) e explodia no construtor do AxionApi → VM morta
-        // → app não abria. Pool(0, 1ns) = mesma intenção, sem o require.
-        // v2.1.1 — widget clássico RemoteViews (Glance quebrava em runtime no
-        // OneUI), crashlogger files/last_crash.txt, assinatura estável.
-        versionCode = 9
-        versionName = "2.1.2"
+        // v2.2.0 — BLUR DE PROFUNDIDADE OneUI (contrato do usuário): blur só quando
+        // o chat está DESFOCADO (drawer aberto) — histórico cristalino na geração;
+        // LiveBlur streaming (respirando/pulso/foco) removido; drawer translúcido
+        // sobre o conteúdo borrado; chat vira fonte do Haze → glass do composer
+        // borra TEXTO (o gradiente liso do wallpaper era blur invisível).
+        // v2.1.2 — CRASH FIX: ConnectionPool(0, 0ns) violava o require do OkHttp 5.
+        versionCode = 10
+        versionName = "2.2.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }

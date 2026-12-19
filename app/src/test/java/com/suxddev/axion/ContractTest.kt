@@ -13,8 +13,7 @@ import com.suxddev.axion.data.Persona
 import com.suxddev.axion.theme.MonetMode
 import com.suxddev.axion.theme.Skin
 import com.suxddev.axion.theme.LiveBlurConfig
-import com.suxddev.axion.theme.LiveBlurStyle
-import com.suxddev.axion.theme.liveBlurRadiusDp
+import com.suxddev.axion.theme.depthBlurRadiusDp
 import com.suxddev.axion.theme.CodeDesign
 import com.suxddev.axion.data.ToolsState
 import com.suxddev.axion.data.ToolsJson
@@ -300,28 +299,24 @@ class ContractTest {
         }
     }
 
-    // ---- v2.1: Live Blur ----
+    // ---- v2.2: blur de profundidade OneUI (só com overlay aberto) ----
 
     @Test
-    fun liveBlurOffNuncaBorra() {
-        val cfg = LiveBlurConfig(enabled = false, style = LiveBlurStyle.BREATHING)
-        assertEquals(0f, liveBlurRadiusDp(cfg, streaming = true, phase = 0.5f))
-        val cfg2 = LiveBlurConfig(enabled = true, style = LiveBlurStyle.OFF)
-        assertEquals(0f, liveBlurRadiusDp(cfg2, streaming = true, phase = 0.5f))
-        // parado de gerar: também sem blur
-        assertEquals(0f, liveBlurRadiusDp(LiveBlurConfig(), streaming = false, phase = 0.5f))
+    fun depthBlurDesligadoEhRaioZero() {
+        // toggle off: NUNCA aplica RenderEffect, nem com intensidade máxima
+        assertEquals(0f, depthBlurRadiusDp(LiveBlurConfig(enabled = false, intensity = 1f)))
     }
 
     @Test
-    fun liveBlurRespiraNaFaixa() {
-        val cfg = LiveBlurConfig(enabled = true, style = LiveBlurStyle.BREATHING, intensity = 0.5f)
-        var max = 0f
-        for (i in 0..99) {
-            val r = liveBlurRadiusDp(cfg, streaming = true, phase = i / 100f)
-            if (r > max) max = r
-        }
-        assertTrue("máx deveria ser >0: $max", max > 0f)
-        assertTrue("máx deveria respeitar 36*intensidade: $max", max <= 18f + 0.001f)
+    fun depthBlurRaioNaFaixaOneUI() {
+        // fundo da faixa: 10dp mesmo com intensidade 0 (não vira blur fantasma)
+        assertEquals(10f, depthBlurRadiusDp(LiveBlurConfig(enabled = true, intensity = 0f)), 0.001f)
+        // topo: 40dp (OneUI não economiza no raio)
+        assertEquals(40f, depthBlurRadiusDp(LiveBlurConfig(enabled = true, intensity = 1f)), 0.001f)
+        // clamp: intensidade acima de 1 não estoura a faixa
+        assertEquals(40f, depthBlurRadiusDp(LiveBlurConfig(enabled = true, intensity = 2.5f)), 0.001f)
+        // negativo também clampa no fundo da faixa
+        assertEquals(10f, depthBlurRadiusDp(LiveBlurConfig(enabled = true, intensity = -3f)), 0.001f)
     }
 
     // ---- v2.1: Tools (MCPs/Skills/Plugins) ----

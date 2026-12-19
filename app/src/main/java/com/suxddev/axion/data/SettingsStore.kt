@@ -11,7 +11,6 @@ import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import com.suxddev.axion.theme.AXION_CORES_FIXAS
 import com.suxddev.axion.theme.LiveBlurConfig
-import com.suxddev.axion.theme.LiveBlurStyle
 import com.suxddev.axion.theme.Skin
 import com.suxddev.axion.theme.MonetMode
 import kotlinx.coroutines.flow.Flow
@@ -130,7 +129,7 @@ data class AppSettings(
     val cloudTs: Long = 0,
     val gen: GenPrefs = GenPrefs(),
     val persona: Persona = Persona(),
-    /** v2.1 — Live Blur OneUI no streaming (estilo/intensidade/velocidade) */
+    /** v2.2 — Blur de profundidade OneUI (só quando há overlay por cima do chat) */
     val liveBlur: LiveBlurConfig = LiveBlurConfig.DEFAULT,
     /** v2.1 — design do Modo Code (codex / claude-code / claude-desktop / qwen-*) */
     val codeDesign: String = "codex",
@@ -170,11 +169,9 @@ class SettingsStore(private val context: Context) {
         val P_YOU = stringPreferencesKey("persona_you")
         val P_INS = stringPreferencesKey("persona_instructions")
         val LAST_HEALTH = stringPreferencesKey("last_health")
-        // v2.1 — Live Blur · Code Design · Tools (LOCAIS: não vão pro blob do site)
+        // v2.2 — Blur de profundidade (só enabled/intensity) · Code Design · Tools (LOCAIS)
         val LB_EN = booleanPreferencesKey("lb_enabled")
-        val LB_STYLE = stringPreferencesKey("lb_style")
         val LB_INT = floatPreferencesKey("lb_intensity")
-        val LB_SPEED = floatPreferencesKey("lb_speed")
         val CODE_DESIGN = stringPreferencesKey("code_design")
         val TOOLS = stringPreferencesKey("tools_json")
     }
@@ -212,9 +209,7 @@ class SettingsStore(private val context: Context) {
         ),
         liveBlur = LiveBlurConfig(
             enabled = this[K.LB_EN] ?: true,
-            style = LiveBlurStyle.fromId(this[K.LB_STYLE]),
-            intensity = (this[K.LB_INT] ?: 0.5f).coerceIn(0f, 1f),
-            speed = (this[K.LB_SPEED] ?: 1f).coerceIn(0.25f, 2f),
+            intensity = (this[K.LB_INT] ?: 0.65f).coerceIn(0f, 1f),
         ),
         codeDesign = (this[K.CODE_DESIGN] ?: "codex").ifBlank { "codex" },
         tools = ToolsJson.decode(this[K.TOOLS]),
@@ -242,12 +237,10 @@ class SettingsStore(private val context: Context) {
         it[K.P_INS] = p.instructions.take(2000)
     }
 
-    // v2.1 — Live Blur / Code Design / Tools (só aqui: blob do site NÃO muda)
+    /** v2.2 — Blur de profundidade / Code Design / Tools (só aqui: blob do site NÃO muda) */
     suspend fun setLiveBlur(cfg: LiveBlurConfig) = edit {
         it[K.LB_EN] = cfg.enabled
-        it[K.LB_STYLE] = cfg.style.id
         it[K.LB_INT] = cfg.intensity
-        it[K.LB_SPEED] = cfg.speed
     }
 
     suspend fun setCodeDesign(id: String) = edit { it[K.CODE_DESIGN] = id }

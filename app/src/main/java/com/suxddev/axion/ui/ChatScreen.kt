@@ -65,6 +65,9 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.CubicBezierEasing
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.ui.graphics.Color
@@ -79,12 +82,14 @@ import com.suxddev.axion.theme.LocalSkinSpec
 import com.suxddev.axion.theme.SendGlyph
 import com.suxddev.axion.theme.SendStyle
 import com.suxddev.axion.theme.Skin
-import com.suxddev.axion.theme.LiveBlurContainer
-import com.suxddev.axion.theme.rememberStreamingCursorAlpha
+import com.suxddev.axion.theme.LocalHazeState
+import com.suxddev.axion.theme.depthBlur
+import com.suxddev.axion.theme.depthBlurRadiusDp
 import com.suxddev.axion.theme.SkinSpec
 import com.suxddev.axion.ui.components.ChatBubble
 import com.suxddev.axion.ui.components.ModeChips
 import com.suxddev.axion.vm.AxionViewModel
+import dev.chrisbanes.haze.hazeSource
 import kotlinx.coroutines.launch
 
 /**
@@ -101,6 +106,17 @@ fun ChatScreen(vm: AxionViewModel, onNavigate: (Screen) -> Unit) {
     val drawerState = rememberDrawerState(DrawerValue.Closed)
     val scope = rememberCoroutineScope()
     val listState = rememberLazyListState()
+
+    // v2.2 — BLUR DE PROFUNDIDADE OneUI: o contrato é "blur só quando o chat está
+    // DESFOCADO". Abriu o menu de conversas → o conteúdo inteiro atrás borra com
+    // mola; fechou → volta cristal. O histórico NUNCA borra durante a geração.
+    val blurProgress by animateFloatAsState(
+        targetValue = if (drawerState.targetValue == DrawerValue.Open) 1f else 0f,
+        animationSpec = spring(dampingRatio = 1f, stiffness = Spring.StiffnessMediumLow),
+        label = "depthBlur",
+    )
+    val depthRadius = depthBlurRadiusDp(vm.settings.liveBlur)
+    val haze = LocalHazeState.current
 
     // rola junto com a conversa — mas só se já estiver perto do fim (usuário lendo
     // histórico não é arrastado). 1º frame (sem layout ainda) também rola:
@@ -121,7 +137,11 @@ fun ChatScreen(vm: AxionViewModel, onNavigate: (Screen) -> Unit) {
     ModalNavigationDrawer(
         drawerState = drawerState,
         drawerContent = {
-            ModalDrawerSheet {
+            // OneUI: véu translúcido por cima do conteúdo JÁ borrado (o blur real
+            // mora no depthBlur do conteúdo; aqui só o véu + o scrim do M3 = dim)
+            ModalDrawerSheet(
+                drawerContainerColor = if (vm.settings.liveBlur.enabled) c.surface.copy(alpha = 0.62f) else c.surface,
+            ) {
                 Column(Modifier.padding(horizontal = 16.dp, vertical = 20.dp)) {
                     Text("Axion", style = MaterialTheme.typography.titleLarge, color = c.primary)
                     Spacer(Modifier.height(16.dp))
@@ -191,6 +211,13 @@ fun ChatScreen(vm: AxionViewModel, onNavigate: (Screen) -> Unit) {
             }
         },
     ) {
+        // v2.2 — BLUR DE PROFUNDIDADE OneUI: o conteúdo INTEIRO (chat + chrome)
+        // desfoca atrás do drawer aberto; em foco progress → 0 = sem RenderEffect
+        Box(
+            Modifier
+                .fillMaxSize()
+                .depthBlur(depthRadius, blurProgress),
+        ) {
         Scaffold(
             containerColor = Color.Transparent,
             topBar = {
@@ -265,22 +292,26 @@ fun ChatScreen(vm: AxionViewModel, onNavigate: (Screen) -> Unit) {
                 }
             },
         ) { padding ->
-            Box(Modifier.fillMaxSize().padding(padding)) {
-                if (vm.msgs.isEmpty()) {
-                    EmptyState(
-                        name = vm.settings.userName,
-                        online = vm.healthOnline,
-                        spec = spec,
-                        onSuggestion = { vm.input = it },
-                    )
-                } else {
-                    // v2.1 — LIVE BLUR OneUI: enquanto a resposta gera, o histórico ATRÁS
-                    // desfoca no estilo escolhido (respirando/pulso/foco) — sem parar.
-                    LiveBlurContainer(
-                        streaming = vm.streaming,
-                        cfg = vm.settings.liveBlur,
-                        modifier = Modifier.fillMaxSize(),
-                    ) {
+            // v2.2 — FONTE DO VIDRO: estende SOB o composer (ignora o padding de
+            // baixo) — o glass do composer borra TEXTO de verdade; o gradiente
+            // liso do wallpaper era blur invisível (o "vidro que não aparece")
+            Box(
+                Modifier
+                    .fillMaxSize()
+                    .padding(top = padding.calculateTopPadding())
+                    .then(if (LocalGlassEnabled.current) Modifier.hazeSource(haze) else Modifier),
+            ) {
+                Box(Modifier.fillMaxSize().padding(bottom = padding.calculateBottomPadding())) {
+                    if (vm.msgs.isEmpty()) {
+                        EmptyState(
+                            name = vm.settings.userName,
+                            online = vm.healthOnline,
+                            spec = spec,
+                            onSuggestion = { vm.input = it },
+                        )
+                    } else {
+                        // histórico CRISTALINO durante a geração (contrato v2.2:
+                        // blur só quando o chat está desfocado por um overlay)
                         LazyColumn(state = listState, modifier = Modifier.fillMaxSize()) {
                             itemsIndexed(vm.msgs) { i, msg ->
                                 val prev = if (i > 0) vm.msgs[i - 1] else null
@@ -298,6 +329,7 @@ fun ChatScreen(vm: AxionViewModel, onNavigate: (Screen) -> Unit) {
                     }
                 }
             }
+        }
         }
     }
 }
