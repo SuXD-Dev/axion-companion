@@ -3,10 +3,12 @@ package com.suxddev.axion
 import androidx.compose.ui.graphics.toArgb
 import com.suxddev.axion.api.ApiException
 import com.suxddev.axion.api.AxionApi
+import com.suxddev.axion.api.CmdBlock
 import com.suxddev.axion.api.Health
 import com.suxddev.axion.api.PaletteResult
 import com.suxddev.axion.api.SessionRow
 import com.suxddev.axion.api.Sess
+import com.suxddev.axion.api.isHarnessMessage
 import com.suxddev.axion.data.AppSettings
 import com.suxddev.axion.data.GenPrefs
 import com.suxddev.axion.data.Persona
@@ -419,5 +421,104 @@ class ContractTest {
         )
         assertNotNull(api)
         assertNotNull(api.toString())  // sanity: objeto de pé
+    }
+
+    // ---- regressão v2.2.1: mensagens do harness NUNCA viram bolha do usuário ----
+
+    /**
+     * O bug literal do modo Work: o axiond grava a saída de terminal como mensagem
+     * user começando com "[SAÍDA DO TERMINAL — rodou em …" (com —, sem ]), e o
+     * filtro antigo comparava startsWith("[SAÍDA DO TERMINAL]") — NUNCA casava.
+     * Resultado: o dump do terminal aparecia como bolha do usuário ("mensagem
+     * como se fosse eu, MAS NÃO É"). O prefixo REAL do daemon está fixado aqui:
+     * se o axiond mudar o formato, este teste grita junto com o do site.
+     */
+    @Test
+    fun sessFiltraMensagensDoHarness() {
+        val j = JSONObject()
+            .put("id", "s1")
+            .put("mode", "code")
+            .put(
+                "messages",
+                JSONArray()
+                    .put(JSONObject().put("role", "user").put("content", "faz um ls aí"))
+                    .put(JSONObject().put("role", "assistant").put("content", "vou rodar o ls\nRUN: ls"))
+                    .put(
+                        JSONObject()
+                            .put("role", "user")
+                            .put("content", "[SAÍDA DO TERMINAL — rodou em /data/data/com.termux/files/home/Axion]\n<terminal-output>\n$ ls\ntotal 4\n</terminal-output>"),
+                    )
+                    .put(
+                        JSONObject()
+                            .put("role", "user")
+                            .put("content", "[SKILL CARREGADO: web-dev]\n<skill_content name=\"Web Dev\">...</skill_content>"),
+                    )
+                    .put(
+                        JSONObject()
+                            .put("role", "user")
+                            .put("content", "[RESUMO DA CONVERSA — contexto compactado automaticamente\n<summary>\n## Objetivo\n</summary>"),
+                    )
+                    .put(
+                        JSONObject()
+                            .put("role", "user")
+                            .put("content", "[RESULTADO DA BUSCA WEB — 'llama.cpp']\nfonte antiga de sessão legada"),
+                    )
+                    .put(JSONObject().put("role", "assistant").put("content", "o ls listou 4 arquivos")),
+            )
+        val s = Sess.from(j)
+        assertEquals(3, s.messages.size)   // usuário, assistente, assistente — harness fora
+        assertEquals("faz um ls aí", s.messages[0].content)
+        assertTrue(s.messages.all { !it.content.isHarnessMessage() })
+    }
+
+    /** Mensagem NORMAL do usuário parecida com prefixo de harness precisa FICAR. */
+    @Test
+    fun sessNaoEscondeMensagemNormalDoUsuario() {
+        val j = JSONObject()
+            .put("id", "s2")
+            .put(
+                "messages",
+                JSONArray()
+                    .put(JSONObject().put("role", "user").put("content", "a SAÍDA DO TERMINAL ficou estranha, né?"))
+                    .put(JSONObject().put("role", "user").put("content", "[SAÍ] também não é")),
+            )
+        val s = Sess.from(j)
+        assertEquals(2, s.messages.size)
+        // prefixo REAL do daemon é harness; parecido SEM o prefixo exato não é
+        assertTrue("[SAÍDA DO TERMINAL — rodou em ~".isHarnessMessage())
+        assertFalse("SAÍDA DO TERMINAL sem colchete não é harness".isHarnessMessage())
+        assertFalse("[SAÍDA também não é".isHarnessMessage())
+    }
+
+    /**
+     * v2.2.1 do axiond: os resultados de comando agora vêm tipados ("type":"cmd")
+     * — antes eram JSON sem type e o handler do app nunca disparava. Fixa o
+     * contrato do evento + o parse em CmdBlock (inclui code null quando negado).
+     */
+    @Test
+    fun cmdEventParseiaEmCmdBlock() {
+        val ok = JSONObject()
+            .put("type", "cmd")
+            .put("cmd", "RUN: ls")
+            .put("blocked", false)
+            .put("code", 0)
+            .put("out", "a.txt b.txt")
+            .put("err", "")
+        val b1 = CmdBlock.from(ok)
+        assertEquals("RUN: ls", b1.cmd)
+        assertEquals(0, b1.code)
+        assertFalse(b1.blocked)
+        assertEquals("a.txt b.txt", b1.out)
+
+        val blocked = JSONObject()
+            .put("type", "cmd")
+            .put("cmd", "MCP: filesystem read_file")
+            .put("blocked", true)
+            .put("why", "servidor MCP indisponível (initialize sem resposta)")
+            .put("code", JSONObject.NULL)
+        val b2 = CmdBlock.from(blocked)
+        assertTrue(b2.blocked)
+        assertNull(b2.code)
+        assertTrue(b2.why.contains("MCP"))
     }
 }

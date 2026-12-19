@@ -110,8 +110,12 @@ data class Sess(
                 for (i in 0 until arr.length()) {
                     val m = arr.optJSONObject(i) ?: continue
                     val msg = ChatMsg.from(m)
-                    // linhas de saída de terminal não viram bolha (mesma regra do site)
-                    if (msg.role == "user" && msg.content.startsWith("[SAÍDA DO TERMINAL]")) continue
+                    // mensagens do HARNESS não viram bolha: são injeções do sistema,
+                    // não fala do usuário (o axiond grava SEM o ']' no prefixo —
+                    // "…TERMINAL — rodou em …" — este filtro nunca pode ter o ']').
+                    // Também esconde skills carregadas, resumos de compactação e
+                    // buscas web de sessões antigas (mesma regra do site).
+                    if (msg.role == "user" && msg.content.isHarnessMessage()) continue
                     add(msg)
                 }
             }
@@ -124,6 +128,13 @@ data class Sess(
         }
     }
 }
+
+/** true para mensagens de papel user que o axiond injeta de máquina (não são fala do usuário). */
+fun String.isHarnessMessage(): Boolean =
+    startsWith("[SAÍDA DO TERMINAL") ||
+        startsWith("[SKILL CARREGADO") ||
+        startsWith("[RESUMO DA CONVERSA") ||
+        startsWith("[RESULTADO DA BUSCA WEB")
 
 data class PaletteResult(val nome: String, val cores: List<String>, val model: String) {
     companion object {
