@@ -16,7 +16,7 @@ import java.io.InputStreamReader
  *    bold/dim) e devolve LINHAS prontas; estilo atravessa chunks e linhas;
  *  · LocalShell — sh de verdade via ProcessBuilder no sandbox do app.
  *
- * O terminal REMOTO (PTY do axiond, /api/term/*) usa o MESMO parser: a saída
+ * O terminal REMOTO (PTY do axiond, /api/term) usa o MESMO parser: a saída
  * do PTY é alimentada em feed() e renderiza igual — da web pro app, um cérebro.
  */
 object AnsiStreamParser {

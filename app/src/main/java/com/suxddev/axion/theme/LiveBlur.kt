@@ -17,6 +17,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.asComposeRenderEffect
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.dp
 import kotlin.math.abs
 import kotlin.math.cos
 import kotlin.math.sin
@@ -97,12 +98,12 @@ fun liveBlurRadiusDp(cfg: LiveBlurConfig, streaming: Boolean, phase: Float): Flo
  * minSdk 31 → nenhuma checagem de versão: TODO aparelho roda.
  */
 fun Modifier.liveBlur(cfg: LiveBlurConfig, streaming: Boolean, phase: Float, density: Density): Modifier {
-    val radiusDp = liveBlurRadiusDp(cfg, streaming, phase)
-    if (radiusDp <= 0.01f) return this
-    val radiusPx = with(density) { radiusDp.toPx() }
+    val radius = liveBlurRadiusDp(cfg, streaming, phase)
+    if (radius <= 0.01f) return this
+    val radiusPx = with(density) { radius.dp.toPx() }
     return this.graphicsLayer {
         renderEffect = RenderEffect
-            .createBlurEffect(radiusPx, radiusPx, null, Shader.TileMode.CLAMP)
+            .createBlurEffect(radiusPx, radiusPx, null as Shader?, Shader.TileMode.CLAMP)
             .asComposeRenderEffect()
     }
 }
