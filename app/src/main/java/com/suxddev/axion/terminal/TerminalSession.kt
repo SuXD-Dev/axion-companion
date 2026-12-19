@@ -130,6 +130,18 @@ object AnsiStreamParser {
     }
 }
 
+/** Cores ANSI 0-15 sobre o tema do terminal (dark de OneUI-ish: leitura acima de tudo). */
+fun ansiColor(idx: Int?, base: Long): Long? {
+    val palette = longArrayOf(
+        0xFF9BA3AF, 0xFFE06C60, 0xFF7EC699, 0xFFE5C07B,   // 30-33
+        0xFF61AFEF, 0xFFC678DD, 0xFF56B6C2, 0xFFDCE3EE,   // 34-37
+        0xFF5C6470, 0xFFE06C60, 0xFF7EC699, 0xFFE5C07B,   // 90-93 (bright)
+        0xFF61AFEF, 0xFFC678DD, 0xFF56B6C2, 0xFFFFFFFF,   // 94-97
+    )
+    val i = idx?.coerceIn(0, 15) ?: return null
+    return palette[i]
+}
+
 /**
  * Shell LOCAL do app (sh do sistema no sandbox — sem root, sem Termux: o que
  * o Android deixa). O remoto via PTY do axiond continua sendo o modo cheio;
