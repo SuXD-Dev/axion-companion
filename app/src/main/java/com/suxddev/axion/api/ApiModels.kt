@@ -89,11 +89,17 @@ data class ChatMsg(
     val resumed: Boolean = false,
 ) {
     companion object {
-        fun from(j: JSONObject) = ChatMsg(
-            role = j.optString("role"),
-            content = j.optString("content"),
-            done = true,
-        )
+        fun from(j: JSONObject): ChatMsg {
+            val role = j.optString("role")
+            val raw = j.optString("content")
+            return ChatMsg(
+                role = role,
+                // assistant: passa pela guarda de papel (daemon velho pode ter
+                // gravado "user: ..." ou bloco de harness dentro da resposta)
+                content = if (role == "assistant") raw.sanitizeAssistant() else raw,
+                done = true,
+            )
+        }
     }
 }
 
@@ -113,9 +119,9 @@ data class Sess(
                     // mensagens do HARNESS não viram bolha: são injeções do sistema,
                     // não fala do usuário (o axiond grava SEM o ']' no prefixo —
                     // "…TERMINAL — rodou em …" — este filtro nunca pode ter o ']').
-                    // Também esconde skills carregadas, resumos de compactação e
-                    // buscas web de sessões antigas (mesma regra do site).
-                    if (msg.role == "user" && msg.content.isHarnessMessage()) continue
+                    // v1.0.2 do axiond também marca com harness:true — os dois caminhos
+                    // valem (daemon novo e velho).
+                    if (msg.role == "user" && (m.optBoolean("harness", false) || msg.content.isHarnessMessage())) continue
                     add(msg)
                 }
             }
@@ -135,6 +141,21 @@ fun String.isHarnessMessage(): Boolean =
         startsWith("[SKILL CARREGADO") ||
         startsWith("[RESUMO DA CONVERSA") ||
         startsWith("[RESULTADO DA BUSCA WEB")
+
+/**
+ * Guarda de papel no app (defesa em profundidade): remove rótulos de papel e
+ * blocos de harness que um daemon antigo possa ter deixado no texto do
+ * ASSISTENTE. O axiond v1.0.2 já faz isto no servidor; aqui garantimos a tela.
+ */
+fun String.sanitizeAssistant(): String {
+    var t = this
+    val label = Regex("^[ \\t]*(user|usu[aá]rio|usu[aá]ria|human|assistant|assistente|system|sistema)[ \\t]*:[ \\t]*", RegexOption.IGNORE_CASE)
+    t = t.replace(label, "")
+    for (tag in listOf("<terminal-output>", "</terminal-output>", "<skill_content>", "</skill_content>", "<summary>", "</summary>", "<mcp_servers>", "</mcp_servers>")) {
+        t = t.replace(tag, "")
+    }
+    return t.trim()
+}
 
 data class PaletteResult(val nome: String, val cores: List<String>, val model: String) {
     companion object {
