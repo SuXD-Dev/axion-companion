@@ -43,7 +43,7 @@ enum class Auth { CHECKING, OPEN, OK }
 class AxionViewModel(app : Application) : AndroidViewModel(app) {
 
     val store = SettingsStore(app)
-    private val api = AxionApi(
+    val api = AxionApi(
         tokenProvider = { TokenVault.load(getApplication()) },
         baseUrl = "http://192.168.1.234:3001",
     )
@@ -705,6 +705,10 @@ class AxionViewModel(app : Application) : AndroidViewModel(app) {
     /** v2.1 — Live Blur / Code Design / Tools: LOCAIS (não vão pro blob do site) */
     fun setLiveBlur(cfg: LiveBlurConfig) {
         viewModelScope.launch { store.setLiveBlur(cfg) }
+    }
+
+    fun launch(block: suspend () -> Unit) {
+        viewModelScope.launch { block() }
     }
 
     fun setGlassConfig(cfg: com.suxddev.axion.data.GlassConfig) {

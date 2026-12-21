@@ -165,6 +165,19 @@ class AxionApi(
     suspend fun putPrefs(prefs: JSONObject): JSONObject =
         execute(request("/api/prefs").put(JSONObject().put("prefs", prefs).toString().toRequestBody(json)).build())
 
+    // ---- provedores (v2.4) — mesmo painel do site ----
+    suspend fun providers(): JSONObject = execute(request("/api/providers").get().build())
+
+    suspend fun discoverModels(providerId: String): JSONObject {
+        val body = JSONObject().put("providerId", providerId).toString()
+        return execute(request("/api/providers/discover").post(body.toRequestBody(json)).build())
+    }
+
+    suspend fun setModel(providerId: String, modelId: String, add: Boolean = true): JSONObject {
+        val body = JSONObject().put("providerId", providerId).put("modelId", modelId).put("add", add).toString()
+        return execute(request("/api/providers/models").post(body.toRequestBody(json)).build())
+    }
+
     // ---- paleta por visão ----
 
     /** dataUrl no formato "data:image/jpeg;base64,..." (igual ao wallpaper do site). */
