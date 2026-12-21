@@ -157,11 +157,20 @@ fun ChatBubble(msg: ChatMsg, groupedWithPrev: Boolean = false, streaming: Boolea
 
                 // corpo da resposta: fonte da skin (serif no Crail, mono no Zcode)
                 if (msg.content.isNotBlank() || !msg.done) {
-                    Text(
-                        text = msg.content.ifBlank { "…" } + if (streaming) " ▌" else "",
-                        style = MaterialTheme.typography.bodyLarge.copy(fontFamily = spec.traits.assistantFont),
-                        color = c.onSurface,
-                    )
+                    if (streaming && msg.content.isNotBlank()) {
+                        // cada palavra nova entra com blur → nítido (RevealText)
+                        RevealText(
+                            text = msg.content,
+                            style = MaterialTheme.typography.bodyLarge.copy(fontFamily = spec.traits.assistantFont, color = c.onSurface),
+                        )
+                        Text("▌", style = MaterialTheme.typography.bodyLarge, color = c.primary)
+                    } else {
+                        Text(
+                            text = msg.content.ifBlank { "…" },
+                            style = MaterialTheme.typography.bodyLarge.copy(fontFamily = spec.traits.assistantFont),
+                            color = c.onSurface,
+                        )
+                    }
                 }
 
                 // v2.1 — comandos RUN: executados (modo work/code): painel mono

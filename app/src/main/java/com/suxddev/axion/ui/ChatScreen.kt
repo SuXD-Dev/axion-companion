@@ -56,6 +56,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import kotlinx.coroutines.delay
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -86,7 +87,9 @@ import com.suxddev.axion.theme.LocalHazeState
 import com.suxddev.axion.theme.depthBlur
 import com.suxddev.axion.theme.depthBlurRadiusDp
 import com.suxddev.axion.theme.SkinSpec
+import com.suxddev.axion.ui.components.AsciiAtom
 import com.suxddev.axion.ui.components.ChatBubble
+import com.suxddev.axion.ui.components.LolFx
 import com.suxddev.axion.ui.components.ModeChips
 import com.suxddev.axion.vm.AxionViewModel
 import dev.chrisbanes.haze.hazeSource
@@ -218,6 +221,14 @@ fun ChatScreen(vm: AxionViewModel, onNavigate: (Screen) -> Unit) {
                 .fillMaxSize()
                 .depthBlur(depthRadius, blurProgress),
         ) {
+            // v2.3 — efeitos de modo que o site já tinha: átomo ASCII no Work/Code,
+            // emojis de risada no LOL
+            if (vm.mode == "code") {
+                AsciiAtom(modifier = Modifier.fillMaxSize(), color = c.primary.copy(alpha = 0.5f))
+            }
+            if (vm.mode == "lol") {
+                LolFx(modifier = Modifier.fillMaxSize())
+            }
         Scaffold(
             containerColor = Color.Transparent,
             topBar = {
@@ -599,11 +610,28 @@ private fun EmptyState(name: String, online: Boolean?, spec: SkinSpec, onSuggest
                 )
             }
             Skin.SPARK -> {
-                // Gemini real: "Olá, <nome>" display + segunda linha em gradiente
+                // Gemini real: estrela em gradiente + a frase que MUDA a cada abertura
+                val lines = remember {
+                    listOf("É só chamar", "Olá, como posso ajudar?", "O que vamos criar hoje?", "Pergunta qualquer coisa", "Bora trabalhar?")
+                }
+                var line by remember { mutableStateOf(lines.random()) }
+                LaunchedEffect(Unit) {
+                    while (true) {
+                        delay(6000)
+                        line = lines.random()
+                    }
+                }
                 Text(
-                    "Olá${if (name.isNotBlank()) ", $name" else ""}",
+                    "✦",
+                    fontSize = 64.sp,
+                    style = MaterialTheme.typography.displaySmall.copy(brush = Brush.linearGradient(spec.traits.brandGradient)),
+                )
+                Spacer(Modifier.height(10.dp))
+                Text(
+                    line + if (name.isNotBlank()) ", $name" else "",
                     style = MaterialTheme.typography.displaySmall,
                     color = c.onSurface,
+                    textAlign = TextAlign.Center,
                 )
                 Spacer(Modifier.height(6.dp))
                 Text(
