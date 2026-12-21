@@ -188,7 +188,8 @@ class AxionApi(
                 request("/api/wallpaper")
                     .header("Content-Type", "application/octet-stream")
                     .header("X-Filename", name)
-                    .post(bytes.toRequestBody("application/octet-stream".toMediaType())),
+                    .post(bytes.toRequestBody("application/octet-stream".toMediaType()))
+                    .build(),
             ).execute().use { r ->
                 if (!r.isSuccessful) {
                     val msg = try { JSONObject(r.body?.string().orEmpty()).optString("error") } catch (e: Exception) { "" }
