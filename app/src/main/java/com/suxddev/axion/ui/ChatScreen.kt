@@ -77,6 +77,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.suxddev.axion.theme.GlassSurface
 import com.suxddev.axion.theme.LocalGlassEnabled
 import com.suxddev.axion.theme.LocalSkinSpec
