@@ -28,6 +28,8 @@ data class GenPrefs(
     val web: Boolean = true,
     val think: Boolean = false,
     val noThink: Boolean = false,
+    /** v2.3 — nível de raciocínio unificado; o daemon traduz por provedor */
+    val effort: String = "medium",
 )
 
 /** AxionAI: identidade do assistente (ax_persona do site). */
@@ -159,6 +161,7 @@ class SettingsStore(private val context: Context) {
         val USER = stringPreferencesKey("user_name")
         val CLOUD_TS = longPreferencesKey("cloud_ts")
         val TEMP = floatPreferencesKey("gen_temp")
+        val EFFORT = stringPreferencesKey("gen_effort")
         val MAXTOK = intPreferencesKey("gen_max_tok")
         val AUTO = booleanPreferencesKey("gen_auto")
         val MODEL = stringPreferencesKey("gen_model")
@@ -195,6 +198,7 @@ class SettingsStore(private val context: Context) {
         cloudTs = this[K.CLOUD_TS] ?: 0L,
         gen = GenPrefs(
             temp = (this[K.TEMP] ?: 0.7f).coerceIn(0f, 1.2f),
+            effort = (this[K.EFFORT] ?: "medium").let { if (it == "low" || it == "high") it else "medium" },
             maxTok = (this[K.MAXTOK] ?: 1024).coerceIn(128, 2048) / 64 * 64,
             auto = this[K.AUTO] ?: false,
             model = (this[K.MODEL] ?: "auto").ifBlank { "auto" },
@@ -224,6 +228,7 @@ class SettingsStore(private val context: Context) {
     suspend fun setCloudTs(ts: Long) = edit { it[K.CLOUD_TS] = ts }
     suspend fun setGen(gen: GenPrefs) = edit {
         it[K.TEMP] = gen.temp
+        it[K.EFFORT] = gen.effort
         it[K.MAXTOK] = gen.maxTok
         it[K.AUTO] = gen.auto
         it[K.MODEL] = gen.model
