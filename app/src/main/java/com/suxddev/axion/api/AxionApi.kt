@@ -178,6 +178,52 @@ class AxionApi(
         return execute(request("/api/providers/models").post(body.toRequestBody(json)).build())
     }
 
+    // ---- wallpapers (v2.4) — mesma nuvem pessoal do site ----
+    suspend fun wallpapers(): JSONArray = executeArray(request("/api/wallpapers").get().build())
+
+    /** upload: bytes crus + nome no header (o axiond fareja PNG/JPEG/WEBP). */
+    suspend fun uploadWallpaper(name: String, bytes: ByteArray) {
+        withContext(Dispatchers.IO) {
+            client.newCall(
+                request("/api/wallpaper")
+                    .header("Content-Type", "application/octet-stream")
+                    .header("X-Filename", name)
+                    .post(bytes.toRequestBody("application/octet-stream".toMediaType())),
+            ).execute().use { r ->
+                if (!r.isSuccessful) {
+                    val msg = try { JSONObject(r.body?.string().orEmpty()).optString("error") } catch (e: Exception) { "" }
+                    throw ApiException(msg.ifBlank { "HTTP ${r.code}" }, r.code)
+                }
+            }
+        }
+    }
+
+    /** bytes de um arquivo servido pelo axiond (ex.: /wallpapers/x.png) — com token na query. */
+    suspend fun fetchBytes(path: String): ByteArray = withContext(Dispatchers.IO) {
+        val tok = tokenProvider()
+        val sep = if (path.contains('?')) '&' else '?'
+        val req = Request.Builder()
+            .url(normalize(baseUrl) + path + (if (tok.isNotBlank()) "${sep}key=$tok" else ""))
+            .get()
+            .build()
+        client.newCall(req).execute().use { r ->
+            if (!r.isSuccessful) throw ApiException("HTTP ${r.code}", r.code)
+            r.body?.bytes() ?: ByteArray(0)
+        }
+    }
+
+    suspend fun deleteWallpaper(id: String) {
+        execute(request("/api/wallpaper?id=$id").delete().build())
+    }
+
+    /** paleta por visão a partir de um wallpaper JÁ na nuvem do axiond. */
+    suspend fun wallpaperPalette(wallpaperId: String): PaletteResult {
+        val body = JSONObject().put("wallpaper_id", wallpaperId).toString()
+        return PaletteResult.from(
+            execute(request("/api/vision/palette").post(body.toRequestBody(json)).build()),
+        )
+    }
+
     // ---- paleta por visão ----
 
     /** dataUrl no formato "data:image/jpeg;base64,..." (igual ao wallpaper do site). */

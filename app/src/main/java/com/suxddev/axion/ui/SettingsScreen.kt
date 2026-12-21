@@ -82,6 +82,7 @@ fun SettingsScreen(vm: AxionViewModel, onBack: () -> Unit) {
     val scope = rememberCoroutineScope()
     val s = vm.settings
 
+    var showWallpapers by remember { mutableStateOf(false) }
     val pickWallpaper = rememberLauncherForActivityResult(
         ActivityResultContracts.PickVisualMedia(),
     ) { uri ->
@@ -216,6 +217,10 @@ fun SettingsScreen(vm: AxionViewModel, onBack: () -> Unit) {
                             shape = MaterialTheme.shapes.extraLarge,
                         ) { Text("usar paleta do wallpaper (ativa axion)") }
                     }
+                    OutlinedButton(
+                        onClick = { showWallpapers = true },
+                        shape = MaterialTheme.shapes.extraLarge,
+                    ) { Text("wallpapers do axiond (enviar · paleta · apagar)") }
                 }
             }
 
@@ -460,6 +465,7 @@ fun SettingsScreen(vm: AxionViewModel, onBack: () -> Unit) {
             }
         }
     }
+    if (showWallpapers) WallpapersSheet(vm = vm, onDismiss = { showWallpapers = false })
 }
 
 /**

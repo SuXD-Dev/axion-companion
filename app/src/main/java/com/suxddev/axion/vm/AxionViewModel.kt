@@ -665,6 +665,29 @@ class AxionViewModel(app : Application) : AndroidViewModel(app) {
 
     // ---- paleta por visão ----
 
+    /** v2.4 — paleta por visão de um wallpaper que JÁ está na nuvem do axiond. */
+    fun applyWallpaperPaletteById(wallpaperId: String) {
+        if (paletteBusy) return
+        paletteBusy = true
+        viewModelScope.launch {
+            try {
+                val pal = api.wallpaperPalette(wallpaperId)
+                if (pal.cores.size >= 6) {
+                    store.setAxionCores(pal.cores.take(6))
+                    store.setMonet(com.suxddev.axion.theme.MonetMode.AXION)
+                    cloud.push()
+                    showToast("paleta \"${pal.nome}\" aplicada ✨")
+                } else {
+                    showToast("a visão devolveu menos de 6 cores")
+                }
+            } catch (e: Exception) {
+                showToast(e.message ?: "falha na paleta por visão")
+            } finally {
+                paletteBusy = false
+            }
+        }
+    }
+
     /** dataUrl "data:image/jpeg;base64,..." vindo do wallpaper escolhido no app. */
     fun applyWallpaperPalette(dataUrl: String) {
         if (paletteBusy) return
