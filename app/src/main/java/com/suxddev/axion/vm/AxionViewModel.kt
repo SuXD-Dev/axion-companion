@@ -707,6 +707,10 @@ class AxionViewModel(app : Application) : AndroidViewModel(app) {
         viewModelScope.launch { store.setLiveBlur(cfg) }
     }
 
+    fun setGlassConfig(cfg: com.suxddev.axion.data.GlassConfig) {
+        viewModelScope.launch { store.setGlassConfig(cfg) }
+    }
+
     fun setCodeDesign(id: String) {
         viewModelScope.launch { store.setCodeDesign(id) }
     }

@@ -245,6 +245,22 @@ fun SettingsScreen(vm: AxionViewModel, onBack: () -> Unit) {
                 }
             }
 
+            // ---- Liquid Glass configurável (v2.4) ----
+            item {
+                var cfg by remember(s.glassCfg) { mutableStateOf(s.glassCfg) }
+                SettingsCard(
+                    title = "Liquid Glass — ajuste fino",
+                    subtitle = "desfoque, tint e brilho da borda do vidro de verdade (Haze/RenderEffect)",
+                ) {
+                    Text("desfoque: ${cfg.blurDp}dp", style = MaterialTheme.typography.bodySmall)
+                    Slider(value = cfg.blurDp.toFloat(), onValueChange = { cfg = cfg.copy(blurDp = it.toInt()) }, onValueChangeFinished = { vm.setGlassConfig(cfg) }, valueRange = 0f..48f)
+                    Text("tint: ${(cfg.tintAlpha * 100).toInt()}%", style = MaterialTheme.typography.bodySmall)
+                    Slider(value = cfg.tintAlpha, onValueChange = { cfg = cfg.copy(tintAlpha = it) }, onValueChangeFinished = { vm.setGlassConfig(cfg) }, valueRange = 0f..0.9f)
+                    Text("borda: ${(cfg.rimAlpha * 100).toInt()}%", style = MaterialTheme.typography.bodySmall)
+                    Slider(value = cfg.rimAlpha, onValueChange = { cfg = cfg.copy(rimAlpha = it) }, onValueChangeFinished = { vm.setGlassConfig(cfg) }, valueRange = 0f..0.6f)
+                }
+            }
+
             // ---- BLUR DE PROFUNDIDADE (v2.2) — o Live Blur OneUI de verdade ----
             item {
                 var lb by remember(s.liveBlur) { mutableStateOf(s.liveBlur) }

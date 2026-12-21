@@ -32,6 +32,7 @@ import dev.chrisbanes.haze.blur.hazeBlur
  */
 
 val LocalGlassDepth = compositionLocalOf { 0 }
+val LocalGlassConfig = compositionLocalOf { com.suxddev.axion.data.GlassConfig() }
 
 @Composable
 fun GlassSurface(
@@ -49,7 +50,8 @@ fun GlassSurface(
 
     if (enabled) {
         val haze = LocalHazeState.current
-        val radius = blurRadius // captura: dentro do builder, "blurRadius" é o membro do scope
+        val cfg = LocalGlassConfig.current
+        val radius = if (cfg.blurDp > 0) cfg.blurDp.dp else blurRadius
         val style = remember(radius) {
             HazeBlurStyle {
                 blurRadius(radius)
@@ -60,8 +62,8 @@ fun GlassSurface(
             modifier = modifier
                 .hazeBlur(input = HazeInput.Sources(haze), style = style)
                 .clip(actualShape)
-                .background(baseTint.copy(alpha = 0.40f))
-                .border(1.dp, Color.White.copy(alpha = 0.10f), actualShape),
+                .background(baseTint.copy(alpha = cfg.tintAlpha))
+                .border(1.dp, Color.White.copy(alpha = cfg.rimAlpha), actualShape),
         ) {
             CompositionLocalProvider(LocalGlassDepth provides depth + 1) {
                 content()

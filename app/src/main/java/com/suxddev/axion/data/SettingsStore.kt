@@ -120,6 +120,13 @@ object ToolsJson {
     }
 }
 
+data class GlassConfig(
+    val blurDp: Int = 24,
+    val saturation: Float = 1.5f,
+    val tintAlpha: Float = 0.40f,
+    val rimAlpha: Float = 0.10f,
+)
+
 data class AppSettings(
     val baseUrl: String = "http://192.168.1.234:3001",
     val skin: Skin = Skin.AXION,
@@ -137,6 +144,8 @@ data class AppSettings(
     val codeDesign: String = "codex",
     /** v2.1 — MCPs/Skills/Plugins ativos (vai pro prompt de cada turno) */
     val tools: ToolsState = ToolsState(),
+    /** v2.4 — Liquid Glass configurável: desfoque, saturação, tint e brilho da borda */
+    val glassCfg: GlassConfig = GlassConfig(),
 ) {
     val glass: Boolean get() = glassOverride ?: skinGlassDefault(skin)
 
@@ -157,6 +166,10 @@ class SettingsStore(private val context: Context) {
         val SKIN = stringPreferencesKey("skin")
         val MONET = stringPreferencesKey("monet")
         val GLASS = stringPreferencesKey("glass") // "true" | "false" | "" (default da era)
+        val GLASS_BLUR = intPreferencesKey("glass_blur")
+        val GLASS_SAT = floatPreferencesKey("glass_sat")
+        val GLASS_TINT = floatPreferencesKey("glass_tint")
+        val GLASS_RIM = floatPreferencesKey("glass_rim")
         val CORES = stringPreferencesKey("axion_cores") // CSV de 6 hex
         val USER = stringPreferencesKey("user_name")
         val CLOUD_TS = longPreferencesKey("cloud_ts")
@@ -187,6 +200,12 @@ class SettingsStore(private val context: Context) {
         baseUrl = this[K.BASE_URL] ?: "http://192.168.1.234:3001",
         skin = Skin.fromId(this[K.SKIN]),
         monet = MonetMode.fromId(this[K.MONET]),
+        glassCfg = GlassConfig(
+            blurDp = (this[K.GLASS_BLUR] ?: 24).coerceIn(0, 48),
+            saturation = (this[K.GLASS_SAT] ?: 1.5f).coerceIn(0.5f, 2.5f),
+            tintAlpha = (this[K.GLASS_TINT] ?: 0.40f).coerceIn(0f, 0.9f),
+            rimAlpha = (this[K.GLASS_RIM] ?: 0.10f).coerceIn(0f, 0.6f),
+        ),
         glassOverride = when (this[K.GLASS]) {
             "true" -> true
             "false" -> false
@@ -223,6 +242,13 @@ class SettingsStore(private val context: Context) {
     suspend fun setSkin(skin: Skin) = edit { it[K.SKIN] = skin.id }
     suspend fun setMonet(mode: MonetMode) = edit { it[K.MONET] = mode.id }
     suspend fun setGlassOverride(value: Boolean?) = edit { it[K.GLASS] = value?.toString() ?: "" }
+
+    suspend fun setGlassConfig(cfg: GlassConfig) = edit {
+        it[K.GLASS_BLUR] = cfg.blurDp
+        it[K.GLASS_SAT] = cfg.saturation
+        it[K.GLASS_TINT] = cfg.tintAlpha
+        it[K.GLASS_RIM] = cfg.rimAlpha
+    }
     suspend fun setAxionCores(cores: List<String>) = edit { it[K.CORES] = cores.joinToString(",") }
     suspend fun setUserName(name: String) = edit { it[K.USER] = name }
     suspend fun setCloudTs(ts: Long) = edit { it[K.CLOUD_TS] = ts }
