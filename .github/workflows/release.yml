@@ -1,0 +1,59 @@
+name: Release (AxionApp)
+
+# Release de verdade: roda em TAG v*. Compila o APK release (assinatura estável
+# do keystore no repo) e publica na GitHub Release.
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  apk:
+    name: APK release
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: JDK 17 (Temurin)
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Instalar platform android-37.2
+        run: |
+          SDKMANAGER=$(find "$ANDROID_HOME/cmdline-tools" -name sdkmanager -type f | sort | tail -1)
+          yes | "$SDKMANAGER" --licenses > /dev/null || true
+          "$SDKMANAGER" "platforms;android-37.2"
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Tornar gradlew executável
+        run: chmod +x gradlew
+
+      - name: Build APK release (assinatura estável)
+        run: ./gradlew assembleRelease --stacktrace
+
+      - name: Nomear APK com a versão
+        run: |
+          V=$(grep -oP 'versionName = "\K[^"]+' app/build.gradle.kts | head -1)
+          echo "APPV=$V" >> "$GITHUB_ENV"
+          mkdir -p dist
+          cp app/build/outputs/apk/release/app-release.apk "dist/AxionApp-v${V}-release.apk"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: apk-release
+          path: dist/*.apk
+          retention-days: 7
+
+      - name: Criar a GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          generate_release_notes: true
+          files: dist/*.apk

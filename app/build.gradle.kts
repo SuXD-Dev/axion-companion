@@ -24,8 +24,8 @@ android {
         // sobre o conteúdo borrado; chat vira fonte do Haze → glass do composer
         // borra TEXTO (o gradiente liso do wallpaper era blur invisível).
         // v2.1.2 — CRASH FIX: ConnectionPool(0, 0ns) violava o require do OkHttp 5.
-        versionCode = 11
-        versionName = "2.2.1"
+        versionCode = 12
+        versionName = "2.4.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
